@@ -110,8 +110,8 @@ home:()=>['골반 감각 체크',`
   <h1>내 골반은 앞으로,<br>아니면 뒤로 기울었을까?</h1>
   <p class="mute">습관으로 먼저 간단히 보고, 벨트를 차고 실제 움직임 각도를 재 보세요.</p>
   <button class="menu" type="button" data-go="quiz"><i style="background:var(--soft);color:var(--main)">1</i><span><b>생활습관 간단 체크</b><small>30초 · 연락처 필요 없음</small></span>›</button>
-  <button class="menu" type="button" data-go="ready"><i style="background:var(--orgsoft);color:var(--org)">2</i><span><b>벨트 측정</b><small>폰을 포켓에 넣고 누워서 측정</small></span>›</button>
-  ${load('last')?`<button class="menu" type="button" data-go="result"><i style="background:var(--line)">≡</i><span><b>지난 측정 결과</b><small>앞 ${load('last').f}° · 뒤 ${load('last').b}°</small></span>›</button>`:''}
+  <button class="menu" type="button" data-go="ready"><i style="background:var(--orgsoft);color:var(--org)">2</i><span><b>벨트 운동</b><small>각도를 보며 골반 앞뒤 운동 · 맞춤 프로그램</small></span>›</button>
+  ${load('last')?`<button class="menu" type="button" data-go="result"><i style="background:var(--line)">≡</i><span><b>지난 운동 기록</b><small>앞 ${load('last').f}° · 뒤 ${load('last').b}°</small></span>›</button>`:''}
   ${standalone?'':`<div class="card" style="font-size:14px"><b>홈 화면에 추가하면 앱처럼 열려요</b><p class="mute" style="font-size:14px;margin-top:4px">${isIOS?'Safari 아래 공유 버튼 → "홈 화면에 추가"':'브라우저 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치"'}</p></div>`}`,
   `<p class="small">운동 참고용이며 의료적 진단이 아닙니다.</p>`,false],
 
@@ -134,12 +134,25 @@ quick:()=>{
     <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mute)"><span>뒤로 기움</span><span>중립</span><span>앞으로 기움</span></div>
     <p class="mute">${t[1]}</p>
   </div>
-  <div class="card" style="background:var(--ink);color:var(--bg)"><b>습관만으로 본 추정이에요</b><p style="font-size:14px;margin-top:4px;opacity:.85">벨트를 차고 실제로 움직여 보면 앞뒤 중 어느 쪽이 약한지 각도로 확인할 수 있어요.</p></div>`,
-  `<button class="btn" type="button" data-go="ready">벨트로 정확하게 측정하기</button><button class="btn ghost" type="button" disabled>옆모습 영상 체크 (준비 중)</button>`,true];
+  <div class="card" style="background:var(--ink);color:var(--bg)"><b>습관만으로 본 추정이에요</b><p style="font-size:14px;margin-top:4px;opacity:.85">허리 옆모습 영상으로 실제 허리 곡선을 보면 앞으로 기운 경향인지, 뒤로 기운 경향인지 더 정확히 알 수 있어요.</p></div>`,
+  `<button class="btn" type="button" data-go="video">옆모습 영상으로 정확하게 확인하기</button><button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`,true];
 },
 
-ready:()=>['측정 준비',`
+video:()=>['옆모습 영상 체크',`
+  <h2>허리 옆모습 영상 체크는<br>준비 중이에요</h2>
+  <div class="card" style="display:flex;flex-direction:column;gap:10px;font-size:15px">
+    <b>영상 체크에서 하는 일</b>
+    <span>· 옆모습 10초 영상으로 허리 곡선과 골반 구간을 봐요</span>
+    <span>· 앞으로 기운 경향 / 중립 / 뒤로 기운 경향으로 알려줘요</span>
+    <span>· 영상은 폰 안에서만 분석하고 저장하지 않아요</span>
+  </div>
+  <p class="mute">지금은 생활습관 결과를 기준으로 운동 프로그램을 짜 드려요.</p>`,
+  `<button class="btn" type="button" data-go="ready">습관 결과로 운동 시작하기</button>`,true],
+
+ready:()=>['운동 준비',`
+  <p class="eyebrow">${typeName(load('quick')?.type)}</p>
   <h2>폰을 포켓에 넣고<br>누워 주세요</h2>
+  <p class="mute">벨트 운동은 골반을 앞뒤로 움직이며 각도를 보고 조절하는 운동이에요. 오늘 움직임을 기록해서 맞춤 프로그램을 짜 드려요.</p>
   <div class="card" style="display:flex;flex-direction:column;gap:14px;font-size:16px">
     <span><b>1.</b> 벨트 앞 포켓에 폰을 <b>세로로</b>, 화면은 바깥쪽</span>
     <span><b>2.</b> 누워서 무릎을 세워요</span>
@@ -149,7 +162,7 @@ ready:()=>['측정 준비',`
   <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="chip">소리 켜 두기</span><span class="chip">화면 안 봐도 돼요</span><span class="chip">앞·뒤 10번씩</span></div>`,
   `<button class="btn" type="button" id="start">센서 허용하고 시작</button><p class="small">운동 중 통증이 있으면 바로 멈추세요.</p>`,true],
 
-measure:()=>['측정 중',`
+measure:()=>['운동 중',`
   <p class="eyebrow" id="phase" style="text-align:center;font-size:16px">준비 중</p>
   <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:22px 12px">
     <div class="deg" id="deg">0°</div>
@@ -161,24 +174,72 @@ measure:()=>['측정 중',`
     <div class="card"><span class="mute">뒤로</span><div class="num"><span id="bc">0</span><span style="font-size:16px;color:var(--mute)"> / 10</span></div><b style="color:var(--main)" id="bm">최대 0°</b></div>
   </div>
   <div class="sim" id="sim" hidden><label for="simv">센서를 찾지 못했어요. 슬라이더로 골반을 움직여 체험해 보세요.</label><input id="simv" type="range" min="-15" max="15" step="0.5" value="0"></div>`,
-  `<button class="btn ghost" type="button" id="finish">측정 끝내기</button>`,false],
+  `<button class="btn ghost" type="button" id="finish">운동 끝내기</button>`,false],
 
 result:()=>{
   const r=load('last')||{f:0,b:0,fc:0,bc:0};
-  const hist=(load('hist')||[]).slice(-5).reverse(),m=Math.max(10,r.f,r.b);
-  const head=r.f===0&&r.b===0?'측정된 움직임이 없어요':r.b<r.f*0.6?'뒤로 기울이는 움직임이 약한 편이에요':r.f<r.b*0.6?'앞으로 기울이는 움직임이 약한 편이에요':'앞뒤 움직임이 고르게 나왔어요';
-  return ['측정 결과',`
-  <p class="eyebrow" style="color:var(--mute)">오늘의 측정 결과</p>
-  <h2>${head}</h2>
+  const all=load('hist')||[],hist=all.slice(-5).reverse(),prev=all.length>1?all[all.length-2]:null,m=Math.max(10,r.f,r.b);
+  const c=coach(load('quick')?.type,r,prev,all.length);
+  return ['오늘의 운동 기록',`
+  <p class="eyebrow" style="color:var(--mute)">오늘의 분석</p>
+  <h2>${c.head}</h2>
   <div class="card" style="display:flex;flex-direction:column;gap:16px;font-size:15px">
     <div><div style="display:flex;justify-content:space-between"><span>앞으로 움직인 범위 (${r.fc}회)</span><b style="color:var(--org)">${r.f}°</b></div><div class="bar"><i style="width:${r.f/m*100}%;background:var(--org)"></i></div></div>
     <div><div style="display:flex;justify-content:space-between"><span>뒤로 움직인 범위 (${r.bc}회)</span><b style="color:var(--main)">${r.b}°</b></div><div class="bar"><i style="width:${r.b/m*100}%;background:var(--main)"></i></div></div>
+    ${c.change?`<p class="mute" style="font-size:14px">${c.change}</p>`:''}
+  </div>
+  <div class="card" style="background:var(--ink);color:var(--bg);display:flex;flex-direction:column;gap:8px">
+    <span style="font-size:13px;opacity:.75">코칭 노트</span>
+    <p style="font-size:15px;line-height:1.65">${c.note}</p>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>이번 주 맞춤 프로그램</b><span class="chip">${c.stage}</span></div>
+    <p class="mute" style="font-size:14px">${c.focus}</p>
+    ${c.plan.map((p,i)=>`<div style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none;width:32px;height:32px;border-radius:10px;background:${c.color==='org'?'var(--orgsoft)':'var(--soft)'};color:var(--${c.color==='org'?'org':'main'});font-weight:700;display:grid;place-items:center">${i+1}</span><span><b style="display:block">${p[0]}</b><span style="font-size:14px;color:var(--mute)">${p[1]}</span><span style="display:block;font-size:13px;color:var(--mute);margin-top:2px">왜? ${p[2]}</span></span></div>`).join('')}
+    <div style="border-top:1px solid var(--line);padding-top:10px;font-size:14px"><b>다음 목표</b> · ${c.goal}</div>
   </div>
   ${hist.length>1?`<div class="card"><b>최근 기록</b><div class="hist">${hist.map(h=>`<div><span>${new Date(h.at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</span><span>앞 ${h.f}° · 뒤 ${h.b}°</span></div>`).join('')}</div></div>`:''}
-  <p class="small">기록은 이 폰에만 저장돼요. 운동 참고용이며 의료적 진단이 아닙니다.</p>`,
-  `<button class="btn" type="button" data-go="ready">다시 측정하기</button><button class="btn ghost" type="button" data-go="home">처음으로</button>`,true];
+  <p class="small">기록은 이 폰에만 저장돼요. 운동 참고용이며 의료적 진단이 아닙니다. 운동 중 통증이 있으면 멈추고 전문가와 상담하세요.</p>`,
+  `<button class="btn" type="button" data-go="ready">프로그램대로 다시 운동하기</button><button class="btn ghost" type="button" data-go="home">처음으로</button>`,true];
 }
 };
+
+/* ---------- coaching: type + today's range -> note, focus, weekly plan ---------- */
+function typeName(t){return t==='f'?'내 타입: 앞으로 기운 경향 (습관 기준)':t==='b'?'내 타입: 뒤로 기운 경향 (습관 기준)':t==='n'?'내 타입: 뚜렷한 경향 없음 (습관 기준)':'타입 체크 전'}
+function coach(type,r,prev,n){
+  const none=r.f===0&&r.b===0;
+  const weak=none?'none':r.b<r.f*0.7?'b':r.f<r.b*0.7?'f':'eq';
+  const typeTxt=type==='f'?'생활습관으로 보면 골반이 앞으로 기운 경향이고,':type==='b'?'생활습관으로 보면 골반이 뒤로 기운 경향이고,':type==='n'?'생활습관에서는 뚜렷한 경향이 없었고,':'아직 타입 체크 전이라 오늘 움직임만 보면,';
+  const ratio=w=>Math.round((w==='b'?r.b/Math.max(1,r.f):r.f/Math.max(1,r.b))*100);
+  const P={
+    b:{focus:'골반을 뒤로 말아주는 감각(아랫배·엉덩이)을 깨우는 데 집중해요.',color:'main',plan:[
+      ['누워서 골반 뒤로 말기','10회 × 2세트 · 뒤에서 3초 멈추기 · 벨트 착용','약한 뒤쪽 움직임을 각도로 확인하며 범위를 넓혀요'],
+      ['글루트 브릿지','12회 × 2세트 · 올라가기 전에 골반 먼저 말기','엉덩이 쪽 힘으로 골반을 뒤로 잡아주는 감각을 익혀요'],
+      ['런지 자세 골반 앞쪽 늘리기','좌우 30초 × 2회','골반 앞쪽이 당기면 뒤로 말기가 어려워서 먼저 풀어줘요']]},
+    f:{focus:'골반을 앞으로 세워주는 감각(허리 아래·허벅지 뒤)을 깨우는 데 집중해요.',color:'org',plan:[
+      ['누워서 골반 앞으로 기울이기','10회 × 2세트 · 앞에서 3초 멈추기 · 벨트 착용','약한 앞쪽 움직임을 각도로 확인하며 범위를 넓혀요'],
+      ['네발기기 허리 내리기','10회 × 2세트 · 천천히 내리고 올리기','허리 아래쪽을 쓰며 골반을 앞으로 보내는 감각을 익혀요'],
+      ['누워서 허벅지 뒤 늘리기','좌우 30초 × 2회','허벅지 뒤가 당기면 골반이 앞으로 가기 어려워서 먼저 풀어줘요']]},
+    eq:{focus:'앞뒤 범위는 고르게 나왔어요. 원하는 각도에서 멈추는 조절력을 키워요.',color:'main',plan:[
+      ['누워서 앞뒤 교대로 기울이기','10회 × 2세트 · 양쪽 끝에서 3초 멈추기','움직임 범위를 유지하면서 끝 지점 조절력을 길러요'],
+      ['의자에 앉아 골반 앞뒤 흔들기','10회 × 2세트 · 중간에서 멈추기','바닥 지지 없이 골반 위치를 스스로 잡는 연습이에요'],
+      ['글루트 브릿지','12회 × 2세트','골반을 안정적으로 받쳐주는 힘을 길러요']]}
+  };
+  const p=P[weak==='none'?(type==='b'?'f':'b'):weak];
+  let head,note;
+  if(none){head='오늘은 움직임이 거의 잡히지 않았어요';note=`오늘은 각도 변화가 거의 없었어요. 폰이 포켓에 꽉 고정됐는지 확인하고, 천천히 크게 움직여 보세요. 우선 타입에 맞춰 아래 프로그램으로 시작할게요.`}
+  else if(weak==='b'){head='뒤로 말아주는 움직임이 약해요';note=`${typeTxt} 오늘 측정에서도 뒤로 움직인 범위(${r.b}°)가 앞쪽(${r.f}°)의 ${ratio('b')}% 수준이에요. 그래서 이번 주는 <b>골반을 뒤로 말아주는 감각</b> 위주로 프로그램을 짰어요.`}
+  else if(weak==='f'){head='앞으로 세워주는 움직임이 약해요';note=`${typeTxt} 오늘 측정에서는 앞으로 움직인 범위(${r.f}°)가 뒤쪽(${r.b}°)의 ${ratio('f')}% 수준이에요. 그래서 이번 주는 <b>골반을 앞으로 세워주는 감각</b> 위주로 프로그램을 짰어요.`}
+  else{head='앞뒤 움직임이 고르게 나왔어요';note=`${typeTxt} 오늘 앞(${r.f}°)과 뒤(${r.b}°) 범위가 비슷하게 나왔어요. 범위는 충분하니, 이번 주는 <b>원하는 각도에서 멈추는 조절력</b>을 키우는 쪽으로 짰어요.`}
+  if(type==='f'&&weak==='f')note+=' 습관 결과와 반대로 나왔는데, 영상 체크로 한 번 더 확인해 보면 좋아요.';
+  if(type==='b'&&weak==='b')note+=' 습관 결과와 반대로 나왔는데, 영상 체크로 한 번 더 확인해 보면 좋아요.';
+  const stage=weak==='eq'&&r.f>=6&&r.b>=6?'2단계 · 앉아서':'1단계 · 누워서';
+  const w=weak==='f'?r.f:r.b,s=weak==='f'?r.b:r.f;
+  const goal=weak==='eq'?'양쪽 끝에서 3초씩 흔들림 없이 멈추기':none?'앞뒤 각각 3° 이상 움직이기':`${weak==='f'?'앞으로':'뒤로'} ${Math.min(s,w+2)}° 이상 (지금 ${w}°) · 7일 뒤 다시 측정`;
+  let change='';
+  if(prev&&!none){const df=r.f-prev.f,db=r.b-prev.b;change=`지난 기록보다 앞 ${df>=0?'+':''}${df}°, 뒤 ${db>=0?'+':''}${db}° 변했어요.`}
+  return {head,note,focus:p.focus,plan:p.plan,color:p.color,stage,goal,change};
+}
 
 /* ---------- router: hash based so the phone's back gesture works ---------- */
 let screen='';
@@ -258,7 +319,7 @@ function endSensor(){timers.forEach(t=>{clearInterval(t);clearTimeout(t)});timer
 function finish(){
   const r={f:Math.round(fmax),b:Math.round(bmax),fc,bc,at:Date.now()};
   save('last',r);const h=load('hist')||[];h.push(r);save('hist',h.slice(-30));
-  speak('측정이 끝났어요. 폰을 꺼내서 결과를 확인하세요.');buzz([80,60,80]);
+  speak('운동이 끝났어요. 폰을 꺼내서 오늘의 분석을 확인하세요.');buzz([80,60,80]);
   endSensor();
   history.replaceState(null,'','#result');render('result');
 }
