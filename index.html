@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>골반 감각 체크</title>
-<meta name="claude:search" content="골반 앞뒤 기울기를 체크하는 모바일 전용 웹앱. 벽 테스트·발바닥 체중 등 7가지 셀프 테스트로 전방·후방 가능성을 알려주고, 벨트 포켓에 넣은 폰 센서로 골반 각도와 횟수를 재며 음성과 진동으로 안내한다. 하단 고정 버튼과 앱 같은 화면 전환을 갖춘 초록색 운동 측정 앱 프로토타입.">
+<meta name="claude:search" content="골반 앞뒤 기울기를 체크하는 모바일 전용 웹앱. 벽 테스트·발바닥 체중 등 7가지 셀프 테스트로 전방경사·후방경사 가능성을 퍼센트로 알려주고, 벨트 포켓에 넣은 폰 센서로 골반 각도와 횟수를 재며 음성과 진동으로 안내한다. 하단 고정 버튼과 앱 같은 화면 전환을 갖춘 초록색 운동 측정 앱 프로토타입.">
 <meta name="theme-color" content="#0b3d33">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,7 +23,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR',system-ui,sans-serif;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR',system-ui,sans-serif;overscroll-behavior:none;word-break:keep-all;overflow-wrap:anywhere}
 button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 button:focus-visible{outline:3px solid var(--org);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -88,33 +88,33 @@ const body=$('body'),foot=$('foot'),titleEl=$('title'),backBtn=$('backBtn');
 /* self-tests: each answer adds to forward (f) or backward (b) score; ev = evidence line for the result */
 const T=[
  {k:'벽 테스트',ask:'벽에 등을 대고 서 보세요',how:'뒤꿈치·엉덩이·등·뒤통수를 벽에 붙이고, 허리 뒤 빈 공간에 손을 넣어 보세요.',pic:'wall',opts:[
-  ['주먹이 들어갈 만큼 넓어요',2,0,'허리 뒤 공간이 넓어요 → 앞으로 기운 신호'],
+  ['주먹이 들어갈 만큼 넓어요',2,0,'허리 뒤 공간이 넓어요 → 전방경사 신호'],
   ['손바닥 하나가 딱 맞게 들어가요',0,0,'허리 뒤 공간이 적당해요'],
-  ['손이 거의 안 들어가요',0,2,'허리 뒤 공간이 거의 없어요 → 뒤로 기운 신호']]},
+  ['손이 거의 안 들어가요',0,2,'허리 뒤 공간이 거의 없어요 → 후방경사 신호']]},
  {k:'발바닥 체중',ask:'일어서서 눈을 감아 보세요',how:'발을 골반 너비로 벌리고 편하게 선 채 10초. 발바닥 어디에 체중이 더 실리나요?',pic:'feet',opts:[
-  ['앞꿈치·발가락 쪽',1,0,'체중이 앞꿈치로 쏠려요 → 앞으로 기운 신호'],
+  ['앞꿈치·발가락 쪽',1,0,'체중이 앞꿈치로 쏠려요 → 전방경사 신호'],
   ['발바닥 전체에 고르게',0,0,'체중이 고르게 실려요'],
-  ['뒤꿈치 쪽',0,1,'체중이 뒤꿈치로 쏠려요 → 뒤로 기운 신호']]},
+  ['뒤꿈치 쪽',0,1,'체중이 뒤꿈치로 쏠려요 → 후방경사 신호']]},
  {k:'허리선 기울기',ask:'거울 옆에 서서 옆모습을 보세요',how:'바지 허리 밴드(벨트 라인)가 앞쪽과 뒤쪽 중 어디가 더 낮은가요?',pic:'line',opts:[
-  ['앞쪽이 더 낮아요',2,0,'허리선이 앞으로 내려가 있어요 → 앞으로 기운 신호'],
+  ['앞쪽이 더 낮아요',2,0,'허리선이 앞으로 내려가 있어요 → 전방경사 신호'],
   ['거의 수평이에요',0,0,'허리선이 거의 수평이에요'],
-  ['뒤쪽이 더 낮아요',0,2,'허리선이 뒤로 내려가 있어요 → 뒤로 기운 신호']]},
+  ['뒤쪽이 더 낮아요',0,2,'허리선이 뒤로 내려가 있어요 → 후방경사 신호']]},
  {k:'옆모습 실루엣',ask:'옆모습에서 배와 엉덩이를 보세요',how:'힘을 빼고 편하게 선 자세에서 가장 가까운 모습을 골라 주세요.',pic:'side',opts:[
-  ['아랫배가 나오고 엉덩이가 뒤로 빠져 보여요',1,0,'아랫배·엉덩이가 앞뒤로 나와 보여요 → 앞으로 기운 신호'],
+  ['아랫배가 나오고 엉덩이가 뒤로 빠져 보여요',1,0,'아랫배·엉덩이가 앞뒤로 나와 보여요 → 전방경사 신호'],
   ['둘 다 특별히 눈에 띄지 않아요',0,0,'배와 엉덩이 라인이 평범해요'],
-  ['엉덩이가 납작하고 아래로 처져 보여요',0,1,'엉덩이가 납작하게 처져 보여요 → 뒤로 기운 신호']]},
+  ['엉덩이가 납작하고 아래로 처져 보여요',0,1,'엉덩이가 납작하게 처져 보여요 → 후방경사 신호']]},
  {k:'앉은 자세',ask:'의자에 편하게 앉아 보세요',how:'등받이 없이 힘을 빼고 앉았을 때, 체중이 어디로 가나요?',pic:'sit',opts:[
-  ['허리가 세워지고 허벅지 쪽으로 실려요',1,0,'앉으면 허리가 저절로 세워져요 → 앞으로 기운 신호'],
+  ['허리가 세워지고 허벅지 쪽으로 실려요',1,0,'앉으면 허리가 저절로 세워져요 → 전방경사 신호'],
   ['엉덩이 뼈 위에 똑바로 앉아요',0,0,'앉은 자세가 중립에 가까워요'],
-  ['허리가 말리고 꼬리뼈 쪽으로 실려요',0,2,'앉으면 꼬리뼈 쪽으로 말려요 → 뒤로 기운 신호']]},
+  ['허리가 말리고 꼬리뼈 쪽으로 실려요',0,2,'앉으면 꼬리뼈 쪽으로 말려요 → 후방경사 신호']]},
  {k:'앞으로 숙이기',ask:'서서 무릎을 펴고 천천히 숙여 보세요',how:'무리하지 말고, 손끝이 편하게 닿는 곳까지만 내려가 보세요.',pic:'bend',opts:[
   ['바닥에 손바닥까지 닿아요',.5,0,'허벅지 뒤가 유연해요'],
   ['발목이나 발등 근처까지 닿아요',0,0,'숙이기 범위가 보통이에요'],
-  ['정강이 중간쯤에서 허벅지 뒤가 당겨요',0,1,'허벅지 뒤가 당겨요 → 골반을 뒤로 당기는 신호']]},
+  ['정강이 중간쯤에서 허벅지 뒤가 당겨요',0,1,'허벅지 뒤가 당겨요 → 후방경사 쪽 신호']]},
  {k:'평소 자세',ask:'하루 중 가장 오래 하는 자세는?',how:'평일 기준으로 가장 가까운 것을 골라 주세요.',pic:'day',opts:[
-  ['오래 서 있거나 굽 있는 신발을 자주 신어요',1,0,'서 있거나 굽 신발 시간이 길어요 → 앞으로 기운 쪽 습관'],
+  ['오래 서 있거나 굽 있는 신발을 자주 신어요',1,0,'서 있거나 굽 신발 시간이 길어요 → 전방경사 쪽 습관'],
   ['앉았다 섰다 골고루 해요',0,0,'자세가 골고루 섞여 있어요'],
-  ['구부정하게 앉아서 폰·노트북을 오래 봐요',0,1,'구부정하게 앉는 시간이 길어요 → 뒤로 기운 쪽 습관']]}
+  ['구부정하게 앉아서 폰·노트북을 오래 봐요',0,1,'구부정하게 앉는 시간이 길어요 → 후방경사 쪽 습관']]}
 ];
 let ans=[],qi=0;
 const PIC={
@@ -137,7 +137,7 @@ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.sta
 const S={
 home:()=>['골반 감각 체크',`
   <p class="eyebrow">2분 셀프 테스트</p>
-  <h1>내 골반은 앞으로,<br>아니면 뒤로 기울었을까?</h1>
+  <h1>내 골반은 전방경사일까,<br>후방경사일까?</h1>
   <p class="mute">직접 서고, 앉고, 숙여 보면서 골반 기울기 신호를 확인해요. 그다음 벨트를 차고 맞춤 운동을 시작해요.</p>
   <button class="menu" type="button" data-go="quiz" data-reset="1"><i style="background:var(--soft);color:var(--main)">1</i><span><b>골반 셀프 테스트 7가지</b><small>벽·발바닥·허리선 등 직접 해보는 체크 · 2분</small></span>›</button>
   <button class="menu" type="button" data-go="ready"><i style="background:var(--orgsoft);color:var(--org)">2</i><span><b>벨트 운동</b><small>각도를 보며 골반 앞뒤 운동 · 맞춤 프로그램</small></span>›</button>
@@ -160,20 +160,24 @@ quiz:()=>{
 quick:()=>{
   let f=0,b=0;const ev=[];
   T.forEach((t,i)=>{const o=t.opts[ans[i]??1];f+=o[1];b+=o[2];ev.push([t.k,o[3],o[1]>0?'f':o[2]>0?'b':'n'])});
-  const d=f-b,type=d>=2?'f':d<=-2?'b':'n',pos=Math.max(8,Math.min(92,50+d*8.5));
+  const d=f-b,type=d>=2?'f':d<=-2?'b':'n',pF=Math.round((f+1)/(f+b+2)*100),pB=100-pF;
   const fs=ev.filter(e=>e[2]==='f').length,bs=ev.filter(e=>e[2]==='b').length;
-  const t={f:['앞으로 기울었을 가능성이 높아요',`셀프 테스트 ${T.length}개 중 ${fs}개에서 앞으로 기운 신호가 나왔어요.`],b:['뒤로 기울었을 가능성이 높아요',`셀프 테스트 ${T.length}개 중 ${bs}개에서 뒤로 기운 신호가 나왔어요.`],n:['뚜렷한 경향이 없어요',`앞으로 기운 신호 ${fs}개, 뒤로 기운 신호 ${bs}개로 비슷하게 나왔어요.`]}[type];
+  const t={f:['전방경사 가능성이 높아요',`셀프 테스트 ${T.length}개 중 ${fs}개에서 전방경사 신호가 나왔어요.`],b:['후방경사 가능성이 높아요',`셀프 테스트 ${T.length}개 중 ${bs}개에서 후방경사 신호가 나왔어요.`],n:['뚜렷한 경향이 없어요',`전방경사 신호 ${fs}개, 후방경사 신호 ${bs}개로 비슷하게 나왔어요.`]}[type];
   save('quick',{type,at:Date.now()});
   return ['간단 결과',`
   <p class="eyebrow" style="color:var(--mute)">셀프 테스트 결과</p>
   <h2>${t[0]}</h2>
   <div class="card" style="display:flex;flex-direction:column;gap:12px">
-    <div class="scale"><i style="background:var(--soft)"></i><i style="background:var(--line)"></i><i style="background:var(--orgsoft)"></i><span class="mark" style="left:${pos}%"></span></div>
-    <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mute)"><span>뒤로 기움</span><span>중립</span><span>앞으로 기움</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end">
+      <div><span style="font-size:13px;color:var(--main);font-weight:700">후방경사</span><div style="font-size:34px;font-weight:900;line-height:1.1;color:var(--main)">${pB}%</div></div>
+      <div style="text-align:right"><span style="font-size:13px;color:var(--org);font-weight:700">전방경사</span><div style="font-size:34px;font-weight:900;line-height:1.1;color:var(--org)">${pF}%</div></div>
+    </div>
+    <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;gap:3px"><i style="width:${pB}%;background:var(--main)"></i><i style="width:${pF}%;background:var(--org)"></i></div>
     <p class="mute">${t[1]}</p>
+    <p style="font-size:12px;color:var(--mute)">셀프 테스트 신호를 비율로 나타낸 값이에요.</p>
   </div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>테스트별 근거</b>${ev.map(e=>`<div style="display:flex;gap:10px;font-size:14px;align-items:flex-start"><span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${e[2]==='f'?'var(--orgsoft)':e[2]==='b'?'var(--soft)':'var(--line)'};color:${e[2]==='f'?'var(--org)':e[2]==='b'?'var(--main)':'var(--mute)'}">${e[0]}</span><span>${e[1]}</span></div>`).join('')}</div>
-  <div class="card" style="background:var(--ink);color:var(--bg)"><b>셀프 테스트로 본 추정이에요</b><p style="font-size:14px;margin-top:4px;opacity:.85">허리 옆모습 영상으로 실제 허리 곡선을 보면 앞으로 기운 경향인지, 뒤로 기운 경향인지 더 정확히 알 수 있어요.</p></div>`,
+  <div class="card" style="background:var(--ink);color:var(--bg)"><b>셀프 테스트로 본 추정이에요</b><p style="font-size:14px;margin-top:4px;opacity:.85">허리 옆모습 영상으로 실제 허리 곡선을 보면 전방경사인지 후방경사인지 더 정확히 알 수 있어요.</p></div>`,
   `<button class="btn" type="button" data-go="video">옆모습 영상으로 정확하게 확인하기</button><button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`,true];
 },
 
@@ -182,7 +186,7 @@ video:()=>['옆모습 영상 체크',`
   <div class="card" style="display:flex;flex-direction:column;gap:10px;font-size:15px">
     <b>영상 체크에서 하는 일</b>
     <span>· 옆모습 10초 영상으로 허리 곡선과 골반 구간을 봐요</span>
-    <span>· 앞으로 기운 경향 / 중립 / 뒤로 기운 경향으로 알려줘요</span>
+    <span>· 전방경사 / 중립 / 후방경사 경향으로 알려줘요</span>
     <span>· 영상은 폰 안에서만 분석하고 저장하지 않아요</span>
   </div>
   <p class="mute">지금은 셀프 테스트 결과를 기준으로 운동 프로그램을 짜 드려요.</p>`,
@@ -244,11 +248,11 @@ result:()=>{
 };
 
 /* ---------- coaching: type + today's range -> note, focus, weekly plan ---------- */
-function typeName(t){return t==='f'?'내 타입: 앞으로 기운 경향 (셀프 테스트 기준)':t==='b'?'내 타입: 뒤로 기운 경향 (셀프 테스트 기준)':t==='n'?'내 타입: 뚜렷한 경향 없음 (셀프 테스트 기준)':'타입 체크 전'}
+function typeName(t){return t==='f'?'내 타입: 전방경사 경향 (셀프 테스트 기준)':t==='b'?'내 타입: 후방경사 경향 (셀프 테스트 기준)':t==='n'?'내 타입: 뚜렷한 경향 없음 (셀프 테스트 기준)':'타입 체크 전'}
 function coach(type,r,prev,n){
   const none=r.f===0&&r.b===0;
   const weak=none?'none':r.b<r.f*0.7?'b':r.f<r.b*0.7?'f':'eq';
-  const typeTxt=type==='f'?'셀프 테스트로 보면 골반이 앞으로 기운 경향이고,':type==='b'?'셀프 테스트로 보면 골반이 뒤로 기운 경향이고,':type==='n'?'셀프 테스트에서는 뚜렷한 경향이 없었고,':'아직 타입 체크 전이라 오늘 움직임만 보면,';
+  const typeTxt=type==='f'?'셀프 테스트로 보면 전방경사 경향이고,':type==='b'?'셀프 테스트로 보면 후방경사 경향이고,':type==='n'?'셀프 테스트에서는 뚜렷한 경향이 없었고,':'아직 타입 체크 전이라 오늘 움직임만 보면,';
   const ratio=w=>Math.round((w==='b'?r.b/Math.max(1,r.f):r.f/Math.max(1,r.b))*100);
   const P={
     b:{focus:'골반을 뒤로 말아주는 감각(아랫배·엉덩이)을 깨우는 데 집중해요.',color:'main',plan:[
