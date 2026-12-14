@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>골반 감각 체크</title>
+<meta name="claude:search" content="골반 앞뒤 기울기를 체크하는 모바일 전용 웹앱. 생활습관 체크로 전방·후방 가능성을 알려주고, 벨트 포켓에 넣은 폰 센서로 골반 각도와 횟수를 재며 음성과 진동으로 안내한다. 하단 고정 버튼과 앱 같은 화면 전환을 갖춘 초록색 운동 측정 앱 프로토타입.">
+<meta name="theme-color" content="#0b3d33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="골반체크">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday mobile tool, calm and plain
+   IDEA a native-feeling phone app: content scrolls, one action fixed at the thumb
+   PICTURE the live angle dial while measuring
+   COLOUR pale green ground, deep green, orange forward, mint backward
+   TYPE Noto Sans KR
+   LAYOUT one full-height phone screen: top bar, scrolling body, bottom action bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f2,#0f1714);--card:light-dark(#ffffff,#18231e);--ink:light-dark(#15201c,#e7eeea);--mute:light-dark(#4a5751,#a9b8b1);--line:light-dark(#e1e6e0,#2a3832);--main:light-dark(#0e7a62,#4fc3a0);--soft:light-dark(#e1f1ec,#16362d);--org:light-dark(#c4561a,#f08a4b);--orgsoft:light-dark(#fbede4,#3a2518)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR',system-ui,sans-serif;overscroll-behavior:none}
+button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.shell{height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
+.bar-top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;min-height:56px}
+.bar-top b{flex:1;font-size:16px;text-align:center}
+.icon{width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:var(--ink);font-size:24px;cursor:pointer}
+.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 20px 20px;display:flex;flex-direction:column;gap:16px}
+.foot{flex:none;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
+.foot:empty{display:none}
+h1{font-size:27px;line-height:1.3;margin:4px 0 0;font-weight:900;letter-spacing:-.02em}
+h2{font-size:23px;line-height:1.35;margin:0;font-weight:900}
+p{margin:0}
+.mute{color:var(--mute);font-size:15px}
+.eyebrow{font-size:14px;font-weight:700;color:var(--main)}
+.card{background:var(--card);border-radius:18px;padding:18px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:56px;width:100%;border-radius:16px;border:0;background:var(--main);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{opacity:.45}
+.small{font-size:12px;color:var(--mute);text-align:center}
+.opt{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 14px;border-radius:14px;border:2px solid var(--card);background:var(--card);color:var(--ink);font:inherit;font-size:16px;text-align:left;cursor:pointer}
+.opt[aria-pressed=true]{border-color:var(--main);background:var(--soft)}
+.box{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center;font-size:14px;color:#fff}
+.opt[aria-pressed=true] .box{background:var(--main);border-color:var(--main)}
+.menu{display:flex;align-items:center;gap:14px;width:100%;padding:18px;border-radius:18px;border:0;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.menu i{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:22px;font-weight:900}
+.menu span{flex:1;display:flex;flex-direction:column}
+.menu small{font-size:14px;color:var(--mute)}
+.scale{display:flex;height:12px;border-radius:6px;position:relative}
+.scale i{flex:1}
+.scale i:first-child{border-radius:6px 0 0 6px}.scale i:nth-child(3){border-radius:0 6px 6px 0}
+.mark{position:absolute;top:-10px;width:6px;height:32px;border-radius:3px;background:var(--ink);margin-left:-3px}
+.deg{font-size:clamp(64px,22vw,96px);font-weight:900;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.num{font-size:28px;font-weight:900}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:5px}
+.sim{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
+.sim input{width:100%;height:48px;accent-color:var(--org)}
+.hist div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0;font-size:15px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--soft);color:var(--main)}
+.turn{display:none}
+@media (orientation:landscape) and (max-height:500px){.turn{position:fixed;inset:0;z-index:9;background:var(--bg);display:grid;place-items:center;text-align:center;padding:24px;font-size:18px;font-weight:700}}
+</style>
+<div class="shell">
+  <header class="bar-top"><button class="icon" type="button" id="backBtn" aria-label="뒤로" hidden>‹</button><b id="title">골반 감각 체크</b><span style="width:44px" aria-hidden="true"></span></header>
+  <main class="body" id="body" aria-live="polite"></main>
+  <footer class="foot" id="foot"></footer>
+</div>
+<div class="turn" role="alert">휴대폰을 세로로 돌려 주세요</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const body=$('body'),foot=$('foot'),titleEl=$('title'),backBtn=$('backBtn');
+const Q=[
+ {t:'서 있으면 배가 앞으로 나와 보여요',f:2,b:0},
+ {t:'엉덩이가 뒤로 빠져 보인다는 말을 들어요',f:2,b:0},
+ {t:'굽 있는 신발을 자주 신어요',f:1,b:0},
+ {t:'앉으면 허리가 둥글게 말려요',f:0,b:2},
+ {t:'엉덩이가 납작해 보인다는 말을 들어요',f:0,b:2},
+ {t:'서 있을 때 허리가 일자로 펴져 보여요',f:0,b:1},
+ {t:'하루 6시간 이상 앉아 있어요',f:.5,b:.5},
+ {t:'앉을 때 다리를 자주 꼬아요',f:.5,b:.5}
+];
+const picked=new Set();
+const load=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const speak=s=>{try{const u=new SpeechSynthesisUtterance(s);u.lang='ko-KR';u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+
+/* ---------- screens: each returns [title, body, foot, showBack] ---------- */
+const S={
+home:()=>['골반 감각 체크',`
+  <p class="eyebrow">1분이면 돼요</p>
+  <h1>내 골반은 앞으로,<br>아니면 뒤로 기울었을까?</h1>
+  <p class="mute">습관으로 먼저 간단히 보고, 벨트를 차고 실제 움직임 각도를 재 보세요.</p>
+  <button class="menu" type="button" data-go="quiz"><i style="background:var(--soft);color:var(--main)">1</i><span><b>생활습관 간단 체크</b><small>30초 · 연락처 필요 없음</small></span>›</button>
+  <button class="menu" type="button" data-go="ready"><i style="background:var(--orgsoft);color:var(--org)">2</i><span><b>벨트 측정</b><small>폰을 포켓에 넣고 누워서 측정</small></span>›</button>
+  ${load('last')?`<button class="menu" type="button" data-go="result"><i style="background:var(--line)">≡</i><span><b>지난 측정 결과</b><small>앞 ${load('last').f}° · 뒤 ${load('last').b}°</small></span>›</button>`:''}
+  ${standalone?'':`<div class="card" style="font-size:14px"><b>홈 화면에 추가하면 앱처럼 열려요</b><p class="mute" style="font-size:14px;margin-top:4px">${isIOS?'Safari 아래 공유 버튼 → "홈 화면에 추가"':'브라우저 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치"'}</p></div>`}`,
+  `<p class="small">운동 참고용이며 의료적 진단이 아닙니다.</p>`,false],
+
+quiz:()=>['생활습관 체크',`
+  <h2>평소 나와 비슷한 습관을<br>모두 골라주세요</h2>
+  <p class="mute">해당하는 것만 눌러주세요.</p>
+  <div style="display:flex;flex-direction:column;gap:8px">${Q.map((q,i)=>`<button class="opt" type="button" data-q="${i}" aria-pressed="${picked.has(i)}"><span class="box">${picked.has(i)?'✓':''}</span>${q.t}</button>`).join('')}</div>`,
+  `<button class="btn" type="button" data-go="quick" id="quizNext">${picked.size?`결과 보기 (${picked.size}개 선택)`:'해당 없음, 결과 보기'}</button>`,true],
+
+quick:()=>{
+  let f=0,b=0;picked.forEach(i=>{f+=Q[i].f;b+=Q[i].b});
+  const d=f-b,type=d>=1.5?'f':d<=-1.5?'b':'n',pos=Math.max(8,Math.min(92,50+d*9));
+  const t={f:['앞으로 기울었을 가능성이 높아요','배가 나오고 엉덩이가 뒤로 빠지는 습관이 많아요.'],b:['뒤로 기울었을 가능성이 높아요','허리가 말리거나 일자로 펴지는 습관이 많아요.'],n:['뚜렷한 경향이 없어요','앞쪽과 뒤쪽 신호가 비슷하게 나왔어요.']}[type];
+  save('quick',{type,at:Date.now()});
+  return ['간단 결과',`
+  <p class="eyebrow" style="color:var(--mute)">생활습관으로 본 결과</p>
+  <h2>${t[0]}</h2>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div class="scale"><i style="background:var(--soft)"></i><i style="background:var(--line)"></i><i style="background:var(--orgsoft)"></i><span class="mark" style="left:${pos}%"></span></div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mute)"><span>뒤로 기움</span><span>중립</span><span>앞으로 기움</span></div>
+    <p class="mute">${t[1]}</p>
+  </div>
+  <div class="card" style="background:var(--ink);color:var(--bg)"><b>습관만으로 본 추정이에요</b><p style="font-size:14px;margin-top:4px;opacity:.85">벨트를 차고 실제로 움직여 보면 앞뒤 중 어느 쪽이 약한지 각도로 확인할 수 있어요.</p></div>`,
+  `<button class="btn" type="button" data-go="ready">벨트로 정확하게 측정하기</button><button class="btn ghost" type="button" disabled>옆모습 영상 체크 (준비 중)</button>`,true];
+},
+
+ready:()=>['측정 준비',`
+  <h2>폰을 포켓에 넣고<br>누워 주세요</h2>
+  <div class="card" style="display:flex;flex-direction:column;gap:14px;font-size:16px">
+    <span><b>1.</b> 벨트 앞 포켓에 폰을 <b>세로로</b>, 화면은 바깥쪽</span>
+    <span><b>2.</b> 누워서 무릎을 세워요</span>
+    <span><b>3.</b> 시작 후 5초 동안 자세를 잡아요</span>
+    <span><b>4.</b> "앞으로" 소리가 나면 골반을 <b>앞으로 먼저</b> 기울여요</span>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="chip">소리 켜 두기</span><span class="chip">화면 안 봐도 돼요</span><span class="chip">앞·뒤 10번씩</span></div>`,
+  `<button class="btn" type="button" id="start">센서 허용하고 시작</button><p class="small">운동 중 통증이 있으면 바로 멈추세요.</p>`,true],
+
+measure:()=>['측정 중',`
+  <p class="eyebrow" id="phase" style="text-align:center;font-size:16px">준비 중</p>
+  <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:22px 12px">
+    <div class="deg" id="deg">0°</div>
+    <span id="dir" class="mute">-</span>
+    <svg id="dial" viewBox="0 0 300 170" style="width:100%;max-width:320px;margin-top:6px" aria-hidden="true"></svg>
+  </div>
+  <div class="two">
+    <div class="card"><span class="mute">앞으로</span><div class="num"><span id="fc">0</span><span style="font-size:16px;color:var(--mute)"> / 10</span></div><b style="color:var(--org)" id="fm">최대 0°</b></div>
+    <div class="card"><span class="mute">뒤로</span><div class="num"><span id="bc">0</span><span style="font-size:16px;color:var(--mute)"> / 10</span></div><b style="color:var(--main)" id="bm">최대 0°</b></div>
+  </div>
+  <div class="sim" id="sim" hidden><label for="simv">센서를 찾지 못했어요. 슬라이더로 골반을 움직여 체험해 보세요.</label><input id="simv" type="range" min="-15" max="15" step="0.5" value="0"></div>`,
+  `<button class="btn ghost" type="button" id="finish">측정 끝내기</button>`,false],
+
+result:()=>{
+  const r=load('last')||{f:0,b:0,fc:0,bc:0};
+  const hist=(load('hist')||[]).slice(-5).reverse(),m=Math.max(10,r.f,r.b);
+  const head=r.f===0&&r.b===0?'측정된 움직임이 없어요':r.b<r.f*0.6?'뒤로 기울이는 움직임이 약한 편이에요':r.f<r.b*0.6?'앞으로 기울이는 움직임이 약한 편이에요':'앞뒤 움직임이 고르게 나왔어요';
+  return ['측정 결과',`
+  <p class="eyebrow" style="color:var(--mute)">오늘의 측정 결과</p>
+  <h2>${head}</h2>
+  <div class="card" style="display:flex;flex-direction:column;gap:16px;font-size:15px">
+    <div><div style="display:flex;justify-content:space-between"><span>앞으로 움직인 범위 (${r.fc}회)</span><b style="color:var(--org)">${r.f}°</b></div><div class="bar"><i style="width:${r.f/m*100}%;background:var(--org)"></i></div></div>
+    <div><div style="display:flex;justify-content:space-between"><span>뒤로 움직인 범위 (${r.bc}회)</span><b style="color:var(--main)">${r.b}°</b></div><div class="bar"><i style="width:${r.b/m*100}%;background:var(--main)"></i></div></div>
+  </div>
+  ${hist.length>1?`<div class="card"><b>최근 기록</b><div class="hist">${hist.map(h=>`<div><span>${new Date(h.at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</span><span>앞 ${h.f}° · 뒤 ${h.b}°</span></div>`).join('')}</div></div>`:''}
+  <p class="small">기록은 이 폰에만 저장돼요. 운동 참고용이며 의료적 진단이 아닙니다.</p>`,
+  `<button class="btn" type="button" data-go="ready">다시 측정하기</button><button class="btn ghost" type="button" data-go="home">처음으로</button>`,true];
+}
+};
+
+/* ---------- router: hash based so the phone's back gesture works ---------- */
+let screen='';
+const render=s=>{
+  if(!S[s])s='home';
+  if(screen==='measure'&&s!=='measure')endSensor();
+  if(s==='measure'&&!measuring)s='ready';
+  screen=s;
+  const [t,b,f,showBack]=S[s]();
+  titleEl.textContent=t;body.innerHTML=b;foot.innerHTML=f;backBtn.hidden=!showBack;body.scrollTop=0;
+  if(s==='measure')beginMeasure();
+};
+const go=s=>{if(location.hash.slice(1)===s)render(s);else location.hash=s};
+addEventListener('hashchange',()=>render(location.hash.slice(1)));
+backBtn.addEventListener('click',()=>{if(history.length>1)history.back();else go('home')});
+document.addEventListener('click',e=>{
+  const q=e.target.closest('[data-q]');
+  if(q){const i=+q.dataset.q;picked.has(i)?picked.delete(i):picked.add(i);buzz(8);q.setAttribute('aria-pressed',picked.has(i));q.querySelector('.box').textContent=picked.has(i)?'✓':'';$('quizNext').textContent=picked.size?`결과 보기 (${picked.size}개 선택)`:'해당 없음, 결과 보기';return}
+  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+  const id=e.target.closest('button')?.id;
+  if(id==='start')startFlow();
+  if(id==='finish')finish();
+});
+
+/* ---------- measurement ---------- */
+let raw=null,smooth=0,base=null,sign=0,st='mid',fc=0,bc=0,fmax=0,bmax=0,phase='wait',timers=[],lock=null,gotEvent=false,simOn=false,measuring=false;
+const onOri=e=>{if(e.beta==null)return;gotEvent=true;raw=e.beta};
+async function startFlow(){
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')await DeviceOrientationEvent.requestPermission()}catch(e){}
+  speak('5초 뒤에 시작해요. 폰을 포켓에 넣고 누워 주세요.');buzz(30);
+  measuring=true;go('measure');
+}
+function beginMeasure(){
+  raw=null;smooth=0;base=null;sign=0;st='mid';fc=bc=0;fmax=bmax=0;gotEvent=false;simOn=false;phase='wait';
+  addEventListener('deviceorientation',onOri);
+  const askLock=()=>{try{navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}};
+  askLock();document.addEventListener('visibilitychange',onVis);
+  let n=5;setPhase(`${n}초 뒤 시작`);
+  timers.push(setInterval(()=>{n--;if(n>0){setPhase(`${n}초 뒤 시작`);buzz(15)}},1000));
+  timers.push(setTimeout(()=>{
+    if(!gotEvent){simOn=true;$('sim').hidden=false}
+    const samples=[];setPhase('가만히 있어 주세요 · 기준점 잡는 중');speak('3초만 가만히 있어 주세요.');buzz(40);
+    const t0=Date.now();
+    const iv=setInterval(()=>{const v=val();if(v!=null)samples.push(v);if(Date.now()-t0>3000){clearInterval(iv);base=samples.length?samples.reduce((a,b)=>a+b,0)/samples.length:0;smooth=0;phase='dir';setPhase('골반을 앞으로 기울여 보세요');speak('이제 골반을 앞으로 기울여 보세요.');buzz([40,60,40])}},50);
+    timers.push(iv);
+  },5000));
+  timers.push(setInterval(loop,50));
+}
+const onVis=()=>{if(document.visibilityState==='visible'&&screen==='measure'&&!lock){try{navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}}};
+const val=()=>simOn?+$('simv').value:raw;
+function loop(){
+  const v=val();if(v==null||base==null)return draw(0);
+  smooth+=0.2*((v-base)-smooth);
+  if(phase==='dir'){if(Math.abs(smooth)>4){sign=simOn?1:Math.sign(smooth);phase='run';setPhase('앞뒤로 천천히 10번씩');speak('좋아요. 이제 앞뒤로 천천히 움직여요.');buzz(60)}draw(simOn?smooth:Math.abs(smooth));return}
+  const a=smooth*(sign||1);
+  if(phase==='run'){
+    if(a>fmax)fmax=a;if(-a>bmax)bmax=-a;
+    if(st==='mid'&&a>3)st='f';
+    else if(st==='mid'&&a<-3)st='b';
+    else if(st==='f'&&a<1){st='mid';fc=Math.min(10,fc+1);speak(`앞 ${fc}`);buzz(25)}
+    else if(st==='b'&&a>-1){st='mid';bc=Math.min(10,bc+1);speak(`뒤 ${bc}`);buzz([15,40,15])}
+    if(fc>=10&&bc>=10)return finish();
+  }
+  draw(a);
+}
+function draw(a){
+  const d=$('deg');if(!d)return;
+  const r=Math.round(a);
+  d.textContent=(r>0?'+':'')+r+'°';d.style.color=r>2?'var(--org)':r<-2?'var(--main)':'var(--ink)';
+  $('dir').textContent=r>2?'앞으로 기울이는 중':r<-2?'뒤로 기울이는 중':'중립';
+  $('fc').textContent=fc;$('bc').textContent=bc;$('fm').textContent=`최대 ${Math.round(fmax)}°`;$('bm').textContent=`최대 ${Math.round(bmax)}°`;
+  const c=Math.max(-15,Math.min(15,a)),ang=c*6*Math.PI/180,ex=150+120*Math.sin(ang),ey=150-120*Math.cos(ang);
+  $('dial').innerHTML=`<path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line)" stroke-width="18" stroke-linecap="round"/>${Math.abs(c)>.5?`<path d="M150 30 A120 120 0 0 ${c>0?1:0} ${ex} ${ey}" fill="none" stroke="${c>0?'var(--org)':'var(--main)'}" stroke-width="18" stroke-linecap="round"/>`:''}<line x1="150" y1="150" x2="${150+105*Math.sin(ang)}" y2="${150-105*Math.cos(ang)}" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="150" cy="150" r="9" fill="var(--ink)"/><text x="30" y="169" text-anchor="middle" font-size="13" fill="var(--mute)">뒤 15°</text><text x="270" y="169" text-anchor="middle" font-size="13" fill="var(--mute)">앞 15°</text>`;
+}
+const setPhase=t=>{const p=$('phase');if(p)p.textContent=t};
+function endSensor(){timers.forEach(t=>{clearInterval(t);clearTimeout(t)});timers=[];removeEventListener('deviceorientation',onOri);document.removeEventListener('visibilitychange',onVis);try{lock?.release()}catch(e){}lock=null;measuring=false}
+function finish(){
+  const r={f:Math.round(fmax),b:Math.round(bmax),fc,bc,at:Date.now()};
+  save('last',r);const h=load('hist')||[];h.push(r);save('hist',h.slice(-30));
+  speak('측정이 끝났어요. 폰을 꺼내서 결과를 확인하세요.');buzz([80,60,80]);
+  endSensor();
+  history.replaceState(null,'','#result');render('result');
+}
+
+render(location.hash.slice(1)||'home');
+}
+</script>
+</body>
+</html>
