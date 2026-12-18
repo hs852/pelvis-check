@@ -71,6 +71,16 @@ p{margin:0}
 .sim input{width:100%;height:48px;accent-color:var(--org)}
 .hist div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0;font-size:15px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--soft);color:var(--main)}
+.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:60dvh;margin:0 auto;border-radius:20px;overflow:hidden;background:#0f1613}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cam .count{position:absolute;inset:0;display:grid;place-items:center;font-size:96px;font-weight:900;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.6);pointer-events:none}
+.cam .msg{position:absolute;left:12px;right:12px;bottom:12px;padding:8px 10px;border-radius:12px;background:rgba(15,22,19,.72);color:#fff;font-size:15px;font-weight:700;text-align:center}
+.cam .icon{position:absolute;top:8px;right:8px;background:rgba(15,22,19,.6);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.big{font-size:clamp(30px,9vw,40px);line-height:1.25;font-weight:900;letter-spacing:-.02em}
+.spin{width:48px;height:48px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--main);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 .turn{display:none}
 @media (orientation:landscape) and (max-height:500px){.turn{position:fixed;inset:0;z-index:9;background:var(--bg);display:grid;place-items:center;text-align:center;padding:24px;font-size:18px;font-weight:700}}
 </style>
@@ -83,6 +93,15 @@ p{margin:0}
 
 <script>
 {
+/* feature flags: 수요 테스트 중에는 벨트 운동을 숨기고 무료 체크만 연다 */
+const FLAGS={
+  beltExercise:false, // 벨트 운동(센서 측정·코칭) 화면
+  videoCheck:true,    // 옆모습 사진·영상 허리 체크
+  kitWaitlist:false,  // 키트 관심 CTA + 출시 알림 신청 (다음 작업)
+  leadForm:false,     // 이름·휴대폰·동의
+  pixel:false,        // 메타 픽셀 이벤트
+  activation:false,membership:false,subscription:false,delivery:false,iap:false,partnerCode:false
+};
 const $=id=>document.getElementById(id);
 const body=$('body'),foot=$('foot'),titleEl=$('title'),backBtn=$('backBtn');
 /* self-tests: each answer adds to forward (f) or backward (b) score; ev = evidence line for the result */
@@ -132,17 +151,25 @@ const speak=s=>{try{const u=new SpeechSynthesisUtterance(s);u.lang='ko-KR';u.rat
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const DISCLAIM=`<p class="small">운동 참고용 체크이며 의료적 진단이 아니에요.<br>정확한 진단은 병원에서 의사와 상담하세요.</p>`;
+/* 촬영 가이드: 오른쪽을 보고 선 옆모습 점선 + 골반 측정 구간 */
+const GUIDE=`<rect x="58" y="176" width="184" height="84" rx="10" fill="rgba(240,138,75,.14)" stroke="#f08a4b" stroke-width="2" stroke-dasharray="6 5"/><text x="68" y="196" font-size="15" font-weight="700" fill="#f08a4b">골반 측정 구간</text><g fill="none" stroke="rgba(255,255,255,.85)" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"><circle cx="156" cy="54" r="24"/><path d="M142 82 C120 104,118 150,128 188 C134 208,114 226,118 254 L126 384"/><path d="M170 82 C184 112,182 150,176 182 C172 204,186 226,178 254 L172 384"/></g>`;
+/* 허리 곡선 깊이비(D) → 전방경사 확률. 실제 사진 몇 장으로 mid 값을 보정할 것 (?debug 로 D 확인) */
+const VCAL={mid:0.11,scale:0.025},DEBUG=/debug/.test(location.search);
+let vErr='',vRes=null;
 
 /* ---------- screens: each returns [title, body, foot, showBack] ---------- */
 const S={
 home:()=>['골반 감각 체크',`
-  <p class="eyebrow">2분 셀프 테스트</p>
+  <p class="eyebrow">2분 셀프 테스트${FLAGS.videoCheck?' + 내 허리 상태 체크':''}</p>
   <h1>내 골반은 전방경사일까,<br>후방경사일까?</h1>
-  <p class="mute">직접 서고, 앉고, 숙여 보면서 골반 기울기 신호를 확인해요. 그다음 벨트를 차고 맞춤 운동을 시작해요.</p>
+  <p class="mute">${FLAGS.beltExercise?'직접 서고, 앉고, 숙여 보면서 골반 기울기 신호를 확인해요. 그다음 벨트를 차고 맞춤 운동을 시작해요.':'직접 서고, 앉고, 숙여 보면서 골반 기울기 신호를 확인하고, 옆모습 사진으로 실제 허리 곡선까지 확인해요.'}</p>
   <button class="menu" type="button" data-go="quiz" data-reset="1"><i style="background:var(--soft);color:var(--main)">1</i><span><b>골반 셀프 테스트 7가지</b><small>벽·발바닥·허리선 등 직접 해보는 체크 · 2분</small></span>›</button>
-  <button class="menu" type="button" data-go="ready"><i style="background:var(--orgsoft);color:var(--org)">2</i><span><b>벨트 운동</b><small>각도를 보며 골반 앞뒤 운동 · 맞춤 프로그램</small></span>›</button>
+  ${FLAGS.videoCheck?`<button class="menu" type="button" data-go="video"><i style="background:var(--orgsoft);color:var(--org)">2</i><span><b>전방? 후방? 내 허리 상태는?</b><small>옆모습 사진·영상으로 바로 확인 · 30초</small></span>›</button>`:''}
+  ${FLAGS.beltExercise?`<button class="menu" type="button" data-go="ready"><i style="background:var(--line)">3</i><span><b>벨트 운동</b><small>각도를 보며 골반 앞뒤 운동 · 맞춤 프로그램</small></span>›</button>
   ${load('last')?`<button class="menu" type="button" data-go="result"><i style="background:var(--line)">≡</i><span><b>지난 운동 기록</b><small>앞 ${load('last').f}° · 뒤 ${load('last').b}°</small></span>›</button>`:''}
-  ${standalone?'':`<div class="card" style="font-size:14px"><b>홈 화면에 추가하면 앱처럼 열려요</b><p class="mute" style="font-size:14px;margin-top:4px">${isIOS?'Safari 아래 공유 버튼 → "홈 화면에 추가"':'브라우저 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치"'}</p></div>`}`,
+  ${standalone?'':`<div class="card" style="font-size:14px"><b>홈 화면에 추가하면 앱처럼 열려요</b><p class="mute" style="font-size:14px;margin-top:4px">${isIOS?'Safari 아래 공유 버튼 → "홈 화면에 추가"':'브라우저 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치"'}</p></div>`}`:''}`,
   `<p class="small">운동 참고용이며 의료적 진단이 아닙니다.</p>`,false],
 
 quiz:()=>{
@@ -162,8 +189,8 @@ quick:()=>{
   T.forEach((t,i)=>{const o=t.opts[ans[i]??1];f+=o[1];b+=o[2];ev.push([t.k,o[3],o[1]>0?'f':o[2]>0?'b':'n'])});
   const d=f-b,type=d>=2?'f':d<=-2?'b':'n',pF=Math.round((f+1)/(f+b+2)*100),pB=100-pF;
   const fs=ev.filter(e=>e[2]==='f').length,bs=ev.filter(e=>e[2]==='b').length;
-  const t={f:['전방경사 가능성이 높아요',`셀프 테스트 ${T.length}개 중 ${fs}개에서 전방경사 신호가 나왔어요.`],b:['후방경사 가능성이 높아요',`셀프 테스트 ${T.length}개 중 ${bs}개에서 후방경사 신호가 나왔어요.`],n:['뚜렷한 경향이 없어요',`전방경사 신호 ${fs}개, 후방경사 신호 ${bs}개로 비슷하게 나왔어요.`]}[type];
-  save('quick',{type,at:Date.now()});
+  const t={f:['전방경사일 확률이 높아요',`셀프 테스트 ${T.length}개 중 ${fs}개에서 전방경사 신호가 나왔어요.`],b:['후방경사일 확률이 높아요',`셀프 테스트 ${T.length}개 중 ${bs}개에서 후방경사 신호가 나왔어요.`],n:['뚜렷한 경향이 없어요',`전방경사 신호 ${fs}개, 후방경사 신호 ${bs}개로 비슷하게 나왔어요.`]}[type];
+  save('quick',{type,pF,at:Date.now()});
   return ['간단 결과',`
   <p class="eyebrow" style="color:var(--mute)">셀프 테스트 결과</p>
   <h2>${t[0]}</h2>
@@ -177,20 +204,63 @@ quick:()=>{
     <p style="font-size:12px;color:var(--mute)">셀프 테스트 신호를 비율로 나타낸 값이에요.</p>
   </div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>테스트별 근거</b>${ev.map(e=>`<div style="display:flex;gap:10px;font-size:14px;align-items:flex-start"><span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${e[2]==='f'?'var(--orgsoft)':e[2]==='b'?'var(--soft)':'var(--line)'};color:${e[2]==='f'?'var(--org)':e[2]==='b'?'var(--main)':'var(--mute)'}">${e[0]}</span><span>${e[1]}</span></div>`).join('')}</div>
-  <div class="card" style="background:var(--ink);color:var(--bg)"><b>셀프 테스트로 본 추정이에요</b><p style="font-size:14px;margin-top:4px;opacity:.85">허리 옆모습 영상으로 실제 허리 곡선을 보면 전방경사인지 후방경사인지 더 정확히 알 수 있어요.</p></div>`,
-  `<button class="btn" type="button" data-go="video">옆모습 영상으로 정확하게 확인하기</button><button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`,true];
+  ${FLAGS.videoCheck?`<div class="card" style="background:var(--ink);color:var(--bg)"><b>셀프 테스트로 본 추정이에요</b><p style="font-size:14px;margin-top:4px;opacity:.85">옆모습 사진이나 영상으로 실제 허리 곡선을 보면 전방경사인지 후방경사인지 더 정확히 알 수 있어요.</p></div>`:''}
+  ${DISCLAIM}`,
+  `${FLAGS.videoCheck?`<button class="btn" type="button" data-go="video">옆모습으로 정확하게 확인하기</button>`:''}${FLAGS.beltExercise?`<button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`:''}${FLAGS.videoCheck||FLAGS.beltExercise?'':`<button class="btn ghost" type="button" data-go="home">처음으로</button>`}`,true];
 },
 
-video:()=>['옆모습 영상 체크',`
-  <h2>허리 옆모습 영상 체크는<br>준비 중이에요</h2>
-  <div class="card" style="display:flex;flex-direction:column;gap:10px;font-size:15px">
-    <b>영상 체크에서 하는 일</b>
-    <span>· 옆모습 10초 영상으로 허리 곡선과 골반 구간을 봐요</span>
-    <span>· 전방경사 / 중립 / 후방경사 경향으로 알려줘요</span>
-    <span>· 영상은 폰 안에서만 분석하고 저장하지 않아요</span>
+/* ---------- 옆모습 허리 체크: 안내 → 촬영(또는 앨범) → 분석 → 결과 ---------- */
+video:()=>['내 허리 상태 체크',`
+  <p class="eyebrow">옆모습 사진·영상으로 30초</p>
+  <h2>전방? 후방?<br>내 허리 상태는 무엇일까?</h2>
+  <p class="mute">옆으로 선 모습을 찍으면 허리가 들어간 깊이와 엉덩이 라인을 보고 전방경사·후방경사 확률을 바로 알려드려요.</p>
+  ${vErr?`<div class="card" role="alert" style="background:var(--orgsoft)"><b style="color:var(--org)">다시 찍어 주세요</b><p style="font-size:15px;margin-top:4px">${vErr}</p></div>`:''}
+  <div class="card" style="display:flex;gap:14px;align-items:center">
+    <svg viewBox="0 0 300 400" style="flex:none;width:96px;border-radius:12px;background:#0f1613" aria-hidden="true">${GUIDE}</svg>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:15px">
+      <span><b>1.</b> 폰을 골반 높이에 세워 두거나, 다른 사람이 찍어 주세요</span>
+      <span><b>2.</b> 정확히 옆으로 서서 어깨부터 무릎까지 나오게</span>
+      <span><b>3.</b> 몸에 붙는 옷, 긴 머리는 묶고, 팔은 앞으로 팔짱</span>
+    </div>
   </div>
-  <p class="mute">지금은 셀프 테스트 결과를 기준으로 운동 프로그램을 짜 드려요.</p>`,
-  `<button class="btn" type="button" data-go="ready">셀프 테스트 결과로 운동 시작하기</button>`,true],
+  <p class="small">사진·영상은 폰 안에서만 분석돼요.</p>`,
+  `<button class="btn" type="button" data-go="cam">카메라로 찍기</button><button class="btn ghost" type="button" id="pickBtn">앨범에서 사진·영상 고르기</button><input type="file" id="pick" accept="image/*,video/*" hidden>`,true],
+
+cam:()=>['옆모습 촬영',`
+  <div class="cam"><video id="cv" playsinline muted autoplay></video><svg viewBox="0 0 300 400" aria-hidden="true">${GUIDE}</svg><div class="count" id="cnt"></div><div class="msg" id="cmsg">점선 안에 옆모습이 들어오게 서 주세요</div><button class="icon" type="button" id="flip" aria-label="카메라 전환">⇄</button></div>
+  <div class="chips"><span class="chip">몸에 붙는 옷</span><span class="chip">정확히 옆모습</span><span class="chip">폰은 골반 높이</span><span class="chip">팔짱 끼기</span><span class="chip">긴 머리는 묶기</span></div>`,
+  `<button class="btn" type="button" id="shoot">10초 뒤 촬영 시작</button>`,true],
+
+vresult:()=>{
+  const v=vRes||load('video'),q=load('quick');
+  const pF=q&&q.pF!=null?Math.round(v.pA*0.7+q.pF*0.3):v.pA,pB=100-pF;
+  const type=pF>=60?'f':pF<=40?'b':'n',vt=v.pA>=60?'f':v.pA<=40?'b':'n';
+  const head={f:'전방경사일 확률이<br>높아요',b:'후방경사일 확률이<br>높아요',n:'뚜렷한 기울기 경향이<br>없어요'}[type];
+  const col=type==='f'?'var(--org)':type==='b'?'var(--main)':'var(--ink)';
+  const depth={f:['f','허리가 안쪽으로 깊게 들어가고 엉덩이가 뒤로 나와 보여요 → 전방경사 신호'],b:['b','허리 곡선이 평평하고 엉덩이 라인이 납작해 보여요 → 후방경사 신호'],n:['n','허리 곡선 깊이가 보통 범위예요']}[vt];
+  const qName={f:'전방경사',b:'후방경사',n:'뚜렷한 경향 없음'};
+  const tag=(k,txt)=>`<span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${k==='f'?'var(--orgsoft)':k==='b'?'var(--soft)':'var(--line)'};color:${k==='f'?'var(--org)':k==='b'?'var(--main)':'var(--mute)'}">${txt}</span>`;
+  return ['내 허리 상태',`
+  <p class="eyebrow" style="color:var(--mute)">내 허리 상태 체크 결과</p>
+  <div class="card" style="display:flex;flex-direction:column;gap:14px;padding:24px 20px;background:${type==='f'?'var(--orgsoft)':type==='b'?'var(--soft)':'var(--card)'}">
+    <div class="big" style="color:${col}">${head}</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end">
+      <div><span style="font-size:13px;color:var(--main);font-weight:700">후방경사</span><div style="font-size:34px;font-weight:900;line-height:1.1;color:var(--main)">${pB}%</div></div>
+      <div style="text-align:right"><span style="font-size:13px;color:var(--org);font-weight:700">전방경사</span><div style="font-size:34px;font-weight:900;line-height:1.1;color:var(--org)">${pF}%</div></div>
+    </div>
+    <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;gap:3px"><i style="width:${pB}%;background:var(--main)"></i><i style="width:${pF}%;background:var(--org)"></i></div>
+  </div>
+  ${v.img?`<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>내 허리 곡선</b><img src="${v.img}" alt="분석한 옆모습 위에 허리 곡선을 표시한 사진" style="width:100%;border-radius:14px;background:#0f1613"><div class="chips" style="font-size:13px;color:var(--mute)"><span><b style="color:#2fa883">━</b> 등·허리 라인</span><span><b>┅</b> 등–엉덩이 기준선</span><span><b style="color:var(--org)">●</b> 허리가 가장 들어간 곳</span></div></div>`:''}
+  <div class="card" style="display:flex;flex-direction:column;gap:10px;font-size:14px"><b style="font-size:16px">판단 근거</b>
+    <div style="display:flex;gap:10px;align-items:flex-start">${tag(depth[0],'옆모습')}<span>${depth[1]}</span></div>
+    ${q?`<div style="display:flex;gap:10px;align-items:flex-start">${tag(q.type,'셀프 테스트')}<span>${qName[q.type]} 쪽으로 나왔어요 (전방경사 ${q.pF??'-'}%)</span></div>`:''}
+    ${q&&q.type!=='n'&&vt!=='n'&&q.type!==vt?`<p class="mute" style="font-size:14px">셀프 테스트와 다르게 나왔어요. 실제 허리 모양을 본 옆모습 결과를 우선했어요.</p>`:''}
+    ${q?'':`<p class="mute" style="font-size:14px">셀프 테스트 7가지도 하면 두 결과를 합쳐서 더 정확하게 알려드려요.</p>`}
+  </div>
+  ${DEBUG?`<p class="small">debug · 깊이비 D=${v.D.toFixed(3)} · 영상 전방 ${v.pA}% · 사용 프레임 ${v.n??'-'}</p>`:''}
+  ${DISCLAIM}`,
+  `${q?'':`<button class="btn" type="button" data-go="quiz" data-reset="1">셀프 테스트도 해 보기</button>`}<button class="btn ghost" type="button" data-go="video">다시 찍기</button>`,true];
+},
 
 ready:()=>['운동 준비',`
   <p class="eyebrow">${typeName(load('quick')?.type)}</p>
@@ -288,12 +358,19 @@ function coach(type,r,prev,n){
 let screen='';
 const render=s=>{
   if(!S[s])s='home';
+  if(!FLAGS.beltExercise&&['ready','measure','result'].includes(s))s='home';
+  if(!FLAGS.videoCheck&&['video','cam','vresult'].includes(s))s='home';
+  if(s==='vresult'&&!(vRes||load('video')))s='video';
   if(screen==='measure'&&s!=='measure')endSensor();
+  if(screen==='cam'&&s!=='cam')stopCam();
+  if(s!=='video')vErr='';
   if(s==='measure'&&!measuring)s='ready';
   screen=s;
   const [t,b,f,showBack]=S[s]();
   titleEl.textContent=t;body.innerHTML=b;foot.innerHTML=f;backBtn.hidden=!showBack;body.scrollTop=0;
   if(s==='measure')beginMeasure();
+  if(s==='video'||s==='cam')loadPose().catch(()=>{});
+  if(s==='cam')startCam();
 };
 const go=s=>{if(location.hash.slice(1)===s)render(s);else location.hash=s};
 addEventListener('hashchange',()=>render(location.hash.slice(1)));
@@ -306,7 +383,187 @@ document.addEventListener('click',e=>{
   const id=e.target.closest('button')?.id;
   if(id==='start')startFlow();
   if(id==='finish')finish();
+  if(id==='shoot')shoot();
+  if(id==='flip'){facing=facing==='user'?'environment':'user';startCam()}
+  if(id==='pickBtn')$('pick')?.click();
 });
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='pick'||!e.target.files?.[0])return;
+  const file=e.target.files[0];
+  showBusy('사진을 불러오고 있어요');
+  let fr=[];try{fr=await framesFromFile(file)}catch(err){}
+  if(!fr.length){vErr='파일을 열지 못했어요. 다른 사진이나 영상을 골라 주세요.';render('video');return}
+  runAnalysis(fr);
+});
+
+/* ---------- 옆모습 허리 분석 (MediaPipe Pose, 폰 브라우저 안에서만) ----------
+   1) 어깨·엉덩이·무릎 위치와 사람 영역(마스크)을 잡는다
+   2) 등 쪽 윤곽선을 따라가며 등 위쪽 가장 뒤 점(A)과 엉덩이 가장 뒤 점(B)을 찾는다
+   3) A–B 기준선에서 허리 윤곽이 가장 깊이 들어간 거리 ÷ 몸통 길이 = D
+   4) D가 깊으면 전방경사, 얕으면 후방경사 쪽 확률 */
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21'; // 1.4.0은 사진 분석 중 내부 오류로 멈춤 → 오래 쓰인 안정판 고정
+const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+let poseP=null;
+function loadPose(){
+  if(!poseP)poseP=(async()=>{
+    const v=await import(MP+'/vision_bundle.mjs');
+    const fs=await v.FilesetResolver.forVisionTasks(MP+'/wasm');
+    /* CPU 모드는 사진에 따라 마스크 처리 중 내부 오류로 멈춤 → 공식 예제처럼 GPU 사용 */
+    const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'IMAGE',numPoses:1,outputSegmentationMasks:true});
+    try{return await v.PoseLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){return v.PoseLandmarker.createFromOptions(fs,opt('CPU'))}
+  })().catch(e=>{poseP=null;throw e});
+  return poseP;
+}
+function toCanvas(src,w,h){
+  const k=Math.min(1,720/Math.max(w,h)),c=document.createElement('canvas');
+  c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c;
+}
+async function framesFromFile(file){
+  const url=URL.createObjectURL(file);
+  try{
+    if(/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)){
+      try{const bm=await createImageBitmap(file);return [toCanvas(bm,bm.width,bm.height)]}catch(e){}
+      const img=new Image();img.src=url;await img.decode();
+      return [toCanvas(img,img.naturalWidth,img.naturalHeight)];
+    }
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
+    await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=no;setTimeout(no,15000);v.play?.().then(()=>v.pause()).catch(()=>{})});
+    const dur=isFinite(v.duration)&&v.duration>0?v.duration:0,out=[];
+    for(const t of dur?[.2,.35,.5,.65,.8].map(x=>x*dur):[0]){
+      await new Promise(r=>{const done=()=>{v.removeEventListener('seeked',done);r()};v.addEventListener('seeked',done);v.currentTime=t;setTimeout(done,3000)});
+      if(v.videoWidth)out.push(toCanvas(v,v.videoWidth,v.videoHeight));
+    }
+    return out;
+  }finally{URL.revokeObjectURL(url)}
+}
+function analyzeFrame(pl,c){
+  const res=pl.detect(c);
+  try{
+    const lm=res.landmarks?.[0],mk=res.segmentationMasks?.[0];
+    if(!lm||!mk)return{err:'none',why:'no pose lm='+!!lm+' mask='+!!mk};
+    const W=mk.width,H=mk.height,m=mk.getAsFloat32Array();
+    const P=i=>({x:lm[i].x*W,y:lm[i].y*H,v:lm[i].visibility??1});
+    const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+    const ls=P(11),rs=P(12),lh=P(23),rh=P(24),S=mid(ls,rs),Hp=mid(lh,rh),K=mid(P(25),P(26));
+    const T=Math.hypot(S.x-Hp.x,S.y-Hp.y);
+    if(T<H*0.08||Hp.y<=S.y)return{err:'none',why:'small T='+T.toFixed(0)};
+    if(Math.max(ls.v,rs.v)<0.5||Math.max(lh.v,rh.v)<0.5||S.y<0||Hp.y+0.45*T>H)return{err:'cut',why:[ls.v,rs.v,lh.v,rh.v].map(v=>v.toFixed(2)).join(',')};
+    const sep=Math.max(Math.abs(ls.x-rs.x),Math.abs(lh.x-rh.x))/T;
+    if(sep>0.4)return{err:'side',why:'sep='+sep.toFixed(2)};
+    /* 바라보는 방향: 코가 어깨보다 앞, 발끝이 뒤꿈치보다 앞 */
+    let f=(P(0).x-S.x)/T;
+    if(Math.min(lm[29].visibility??0,lm[31].visibility??0)>0.5||Math.min(lm[30].visibility??0,lm[32].visibility??0)>0.5)f+=(mid(P(31),P(32)).x-mid(P(29),P(30)).x)/T;
+    const dir=f>=0?1:-1;
+    /* 등 쪽 윤곽: 몸 중심선에서 등 방향으로 마스크가 끝나는 곳 */
+    const kneeY=K.y>Hp.y?K.y:Hp.y+T;
+    const axisX=y=>y<=Hp.y?S.x+(Hp.x-S.x)*(y-S.y)/(Hp.y-S.y):Hp.x+(K.x-Hp.x)*Math.min(1,(y-Hp.y)/Math.max(1,kneeY-Hp.y));
+    const raw=[],y1=Math.min(H-2,Hp.y+0.55*(kneeY-Hp.y));
+    for(let y=Math.max(1,Math.round(S.y));y<=y1;y++){
+      let x=Math.round(axisX(y));if(x<0||x>=W)continue;
+      const row=y*W;
+      if(m[row+x]<0.5){let k=1,ok=false;for(;k<T*0.15;k++){if(x+k<W&&m[row+x+k]>=0.5){x+=k;ok=true;break}if(x-k>=0&&m[row+x-k]>=0.5){x-=k;ok=true;break}}if(!ok)continue}
+      while(x-dir>=0&&x-dir<W&&m[row+x-dir]>=0.5)x-=dir;
+      raw.push({x,y});
+    }
+    if(raw.length<T*0.8)return{err:'none',why:'contour '+raw.length+'/'+T.toFixed(0)};
+    /* 등이 사진 가장자리에 붙어 있으면 몸이 화면 밖으로 잘린 것 */
+    if(raw.filter(p=>p.x<=1||p.x>=W-2).length>raw.length*0.1)return{err:'cut',why:'edge'};
+    const w=Math.max(2,Math.round(T*0.02));
+    const pts=raw.map((p,i)=>{let s=0,n=0;for(let j=Math.max(0,i-w);j<=Math.min(raw.length-1,i+w);j++){s+=raw[j].x;n++}const x=s/n;return{x,y:p.y,u:-dir*x}});
+    const pick=(a,b)=>pts.filter(p=>p.y>=a&&p.y<=b).reduce((best,p)=>!best||p.u>best.u?p:best,null);
+    const A=pick(S.y,S.y+0.5*T),B=pick(Hp.y-0.2*T,Hp.y+0.5*T);
+    if(!A||!B||B.y-A.y<0.4*T)return{err:'none',why:'peaks'};
+    const len=Math.hypot(B.u-A.u,B.y-A.y);
+    let L=null,dep=-Infinity;
+    for(const p of pts){if(p.y<=A.y||p.y>=B.y)continue;const d=(A.u+(B.u-A.u)*(p.y-A.y)/(B.y-A.y)-p.u)*(B.y-A.y)/len;if(d>dep){dep=d;L=p}}
+    if(!L)return{err:'none'};
+    /* 팔이나 손이 허리 뒤를 가리면 곡선이 메워진다 */
+    const near=ls.v>=rs.v?[13,15]:[14,16];
+    if(near.some(i=>{const q=P(i);return q.v>0.5&&q.y>A.y&&q.y<B.y&&-dir*q.x>L.u-0.12*T}))return{err:'arm',why:'D='+(dep/T).toFixed(3)};
+    return{D:Math.max(0,dep/T),c,W,H,T,S,Hp,pts,A,B,L,why:'sep='+sep.toFixed(2)+' dir='+dir};
+  }finally{res.close?.()}
+}
+if(DEBUG)window.__dbg={loadPose,analyzeFrame,toCanvas,drawOverlay,setV:o=>{vRes=o}};
+function drawOverlay(r){
+  const {c,T,S,Hp,A,B,L}=r,sx=c.width/r.W,sy=c.height/r.H;
+  const x0=Math.max(0,Hp.x-0.85*T),x1=Math.min(r.W,Hp.x+0.85*T),y0=Math.max(0,S.y-0.45*T),y1=Math.min(r.H,Hp.y+0.85*T);
+  const k=Math.min(1.5,480/((x1-x0)*sx)),o=document.createElement('canvas');
+  o.width=Math.round((x1-x0)*sx*k);o.height=Math.round((y1-y0)*sy*k);
+  const g=o.getContext('2d'),X=x=>(x-x0)*sx*k,Y=y=>(y-y0)*sy*k,lw=Math.max(3,o.width/110);
+  g.drawImage(c,x0*sx,y0*sy,(x1-x0)*sx,(y1-y0)*sy,0,0,o.width,o.height);
+  g.fillStyle='rgba(15,22,19,.28)';g.fillRect(0,0,o.width,o.height);
+  g.lineCap='round';g.lineJoin='round';g.lineWidth=lw;g.strokeStyle='#2fa883';
+  g.beginPath();r.pts.forEach((p,i)=>i?g.lineTo(X(p.x),Y(p.y)):g.moveTo(X(p.x),Y(p.y)));g.stroke();
+  g.setLineDash([lw*2.5,lw*2]);g.strokeStyle='#fff';g.beginPath();g.moveTo(X(A.x),Y(A.y));g.lineTo(X(B.x),Y(B.y));g.stroke();g.setLineDash([]);
+  const vx=B.x-A.x,vy=B.y-A.y,t=((L.x-A.x)*vx+(L.y-A.y)*vy)/(vx*vx+vy*vy),F={x:A.x+t*vx,y:A.y+t*vy};
+  g.strokeStyle='#f08a4b';g.beginPath();g.moveTo(X(L.x),Y(L.y));g.lineTo(X(F.x),Y(F.y));g.stroke();
+  const dot=(p,col,rad)=>{g.fillStyle=col;g.beginPath();g.arc(X(p.x),Y(p.y),rad,0,7);g.fill()};
+  dot(A,'#fff',lw*1.4);dot(B,'#fff',lw*1.4);dot(L,'#f08a4b',lw*2);
+  return o.toDataURL('image/jpeg',.85);
+}
+function showBusy(t){
+  titleEl.textContent='분석 중';backBtn.hidden=true;foot.innerHTML='';
+  body.innerHTML=`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center"><div class="spin" role="status" aria-label="분석 중"></div><h2>${t}</h2><p class="mute">처음에는 분석 도구를 불러오느라<br>10초 정도 걸릴 수 있어요.</p></div>`;
+}
+async function runAnalysis(frames){
+  const s0=screen;vErr='';
+  showBusy('허리 곡선을 분석하고 있어요');
+  let pl;
+  try{pl=await loadPose()}catch(e){return fail('분석 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
+  const ok=[],errs=[];
+  for(const c of frames){
+    await wait(0);if(screen!==s0)return;
+    let r;try{r=analyzeFrame(pl,c)}catch(e){console.warn(e);r={err:'none'}}
+    if(DEBUG)console.log('frame',r.err||('D='+r.D.toFixed(3)),r.why||'');
+    r.err?errs.push(r.err):ok.push(r);
+  }
+  if(screen!==s0)return;
+  if(!ok.length)return fail(errs.includes('arm')?'팔이나 손이 허리 뒤를 가리고 있어요. 팔짱을 끼고 다시 찍어 주세요.':errs.includes('side')?'몸이 비스듬해요. 정확히 옆으로 서서 다시 찍어 주세요.':errs.includes('cut')?'어깨부터 무릎까지 화면에 다 나오게 조금 더 멀리서 찍어 주세요.':'사람이 잘 잡히지 않았어요. 밝은 곳에서 몸에 붙는 옷을 입고 다시 찍어 주세요.');
+  ok.sort((a,b)=>a.D-b.D);
+  const r=ok[Math.floor(ok.length/2)];
+  const pA=Math.round(Math.min(92,Math.max(8,100/(1+Math.exp(-(r.D-VCAL.mid)/VCAL.scale)))));
+  vRes={D:r.D,pA,n:ok.length,at:Date.now(),img:drawOverlay(r)};
+  save('video',{D:r.D,pA,n:ok.length,at:vRes.at});
+  if(s0==='cam')history.replaceState(null,'','#vresult');else history.pushState(null,'','#vresult');
+  render('vresult');
+  function fail(msg){vErr=msg;if(s0==='cam')history.replaceState(null,'','#video');render('video')}
+}
+/* 카메라: 10초 카운트다운 뒤 0.3초 간격으로 6장 */
+let stream=null,facing='environment',shootT=[];
+async function startCam(){
+  stopCam();
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1280}},audio:false});
+    if(screen!=='cam'){st.getTracks().forEach(t=>t.stop());return}
+    stream=st;const v=$('cv');v.srcObject=st;v.style.transform=facing==='user'?'scaleX(-1)':'';await v.play().catch(()=>{});
+  }catch(e){camMsg('카메라를 열 수 없어요. 카메라를 허용하거나, 뒤로 가서 앨범에서 사진·영상을 골라 주세요.')}
+}
+function stopCam(){
+  shootT.forEach(t=>{clearInterval(t);clearTimeout(t)});shootT=[];
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+}
+const camMsg=t=>{const e=$('cmsg');if(e)e.textContent=t};
+function shoot(){
+  const btn=$('shoot'),cnt=$('cnt');
+  if(shootT.length){shootT.forEach(t=>clearInterval(t));shootT=[];cnt.textContent='';btn.textContent='10초 뒤 촬영 시작';camMsg('점선 안에 옆모습이 들어오게 서 주세요');return}
+  if(!stream){camMsg('카메라가 아직 켜지지 않았어요. 잠시 뒤 다시 눌러 주세요.');return}
+  let n=10;cnt.textContent=n;btn.textContent='취소';camMsg('옆으로 서서 팔짱을 끼고 편하게 서 주세요');
+  speak('10초 뒤에 찍어요. 옆으로 서서 편하게 서 주세요.');buzz(30);
+  shootT.push(setInterval(()=>{
+    n--;
+    if(n>0){cnt.textContent=n;if(n<=3){speak(String(n));buzz(20)}return}
+    shootT.forEach(t=>clearInterval(t));shootT=[];capture();
+  },1000));
+}
+async function capture(){
+  const v=$('cv'),fr=[];
+  $('cnt').textContent='';camMsg('찍는 중 · 가만히 있어 주세요');
+  for(let i=0;i<6;i++){if(screen!=='cam'||!v?.videoWidth)break;fr.push(toCanvas(v,v.videoWidth,v.videoHeight));await wait(300)}
+  if(screen!=='cam')return;
+  stopCam();speak('찍었어요. 분석할게요.');buzz([40,60,40]);
+  if(!fr.length){vErr='카메라 화면을 가져오지 못했어요. 앨범에서 사진·영상을 골라 주세요.';history.replaceState(null,'','#video');render('video');return}
+  runAnalysis(fr);
+}
 
 /* ---------- measurement ---------- */
 let raw=null,smooth=0,base=null,sign=0,st='mid',fc=0,bc=0,fmax=0,bmax=0,phase='wait',timers=[],lock=null,gotEvent=false,simOn=false,measuring=false;
