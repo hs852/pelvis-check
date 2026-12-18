@@ -78,6 +78,15 @@ p{margin:0}
 .cam .msg{position:absolute;left:12px;right:12px;bottom:12px;padding:8px 10px;border-radius:12px;background:rgba(15,22,19,.72);color:#fff;font-size:15px;font-weight:700;text-align:center}
 .cam .icon{position:absolute;top:8px;right:8px;background:rgba(15,22,19,.6);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
+.fld input{height:52px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:17px;font-weight:400;padding:0 14px}
+.fld input:focus{outline:none;border-color:var(--main)}
+.ck{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:10px 0;font-size:15px;cursor:pointer}
+.ck input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--main)}
+.ck.all{font-size:17px;align-items:center}
+.card hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
+.terms{font-size:13px;line-height:1.6;color:var(--mute);padding:0 0 8px 32px}
+.terms summary{cursor:pointer;min-height:28px}
 .big{font-size:clamp(30px,9vw,40px);line-height:1.25;font-weight:900;letter-spacing:-.02em}
 .spin{width:48px;height:48px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--main);animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -98,7 +107,7 @@ const FLAGS={
   beltExercise:false, // 벨트 운동(센서 측정·코칭) 화면
   videoCheck:true,    // 옆모습 사진·영상 허리 체크
   kitWaitlist:false,  // 키트 관심 CTA + 출시 알림 신청 (다음 작업)
-  leadForm:false,     // 이름·휴대폰·동의
+  leadForm:true,      // 이름·휴대폰·동의 (사진·영상 분석 전에 받음)
   pixel:false,        // 메타 픽셀 이벤트
   activation:false,membership:false,subscription:false,delivery:false,iap:false,partnerCode:false
 };
@@ -157,7 +166,32 @@ const DISCLAIM=`<p class="small">운동 참고용 체크이며 의료적 진단�
 const GUIDE=`<rect x="58" y="176" width="184" height="84" rx="10" fill="rgba(240,138,75,.14)" stroke="#f08a4b" stroke-width="2" stroke-dasharray="6 5"/><text x="68" y="196" font-size="15" font-weight="700" fill="#f08a4b">골반 측정 구간</text><g fill="none" stroke="rgba(255,255,255,.85)" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"><circle cx="156" cy="54" r="24"/><path d="M142 82 C120 104,118 150,128 188 C134 208,114 226,118 254 L126 384"/><path d="M170 82 C184 112,182 150,176 182 C172 204,186 226,178 254 L172 384"/></g>`;
 /* 허리 곡선 깊이비(D) → 전방경사 확률. 실제 사진 몇 장으로 mid 값을 보정할 것 (?debug 로 D 확인) */
 const VCAL={mid:0.11,scale:0.025},DEBUG=/debug/.test(location.search);
-let vErr='',vRes=null;
+let vErr='',vRes=null,draft={};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 리드 저장: Firebase 프로젝트를 만들면 projectId·apiKey를 채운다 (웹 API 키는 공개돼도 되는 값, 보안은 Firestore 규칙으로).
+   비어 있으면 이 폰에만 저장되고 서버로는 보내지 않는다 */
+const FIRESTORE={projectId:'',apiKey:''};
+const TERMS_VER='2026-12-18';
+const PRIVACY_CONTACT='담당 부서·연락처는 광고 시작 전에 기재해요.';
+function sendDoc(col,id,data){
+  if(!FIRESTORE.projectId)return;
+  const val=v=>v==null?{nullValue:null}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):Array.isArray(v)?{arrayValue:{values:v.map(val)}}:typeof v==='object'?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,val(x)]))}}:{stringValue:String(v)};
+  const url=`https://firestore.googleapis.com/v1/projects/${FIRESTORE.projectId}/databases/(default)/documents/${col}?${id?'documentId='+encodeURIComponent(id)+'&':''}key=${FIRESTORE.apiKey}`;
+  try{fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:val(data).mapValue.fields}),keepalive:true}).catch(()=>{})}catch(e){}
+}
+const phoneFmt=v=>{const d=v.replace(/\D/g,'').slice(0,11);return d.length<=3?d:d.length<=7?d.slice(0,3)+'-'+d.slice(3):d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7)};
+function submitLead(){
+  const name=$('fName').value.trim(),digits=$('fPhone').value.replace(/\D/g,'');
+  const err=!name?'이름을 입력해 주세요.':!/^01[016789]\d{7,8}$/.test(digits)?'휴대폰 번호를 확인해 주세요.':!$('cReq').checked?'[필수] 개인정보 수집·이용에 동의해 주세요.':'';
+  if(err){$('fErr').textContent=err;return}
+  const q=load('quick'),old=load('lead');
+  const lead={id:old?.id||(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),name,phone:phoneFmt(digits),agreeReq:true,agreeMkt:$('cMkt').checked,agreedAt:new Date().toISOString(),termsVer:TERMS_VER};
+  save('lead',lead);
+  sendDoc('leads',null,{...lead,quick:q?{type:q.type,pF:q.pF,ans:q.ans||null}:null,utm:load('utm')});
+  go('video');
+}
+/* 광고 유입 경로(UTM) 기억 */
+{const p=new URLSearchParams(location.search),u={};['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid'].forEach(k=>{if(p.get(k))u[k]=p.get(k)});if(Object.keys(u).length)save('utm',{...u,at:Date.now()})}
 
 /* ---------- screens: each returns [title, body, foot, showBack] ---------- */
 const S={
@@ -190,24 +224,67 @@ quick:()=>{
   const d=f-b,type=d>=2?'f':d<=-2?'b':'n',pF=Math.round((f+1)/(f+b+2)*100),pB=100-pF;
   const fs=ev.filter(e=>e[2]==='f').length,bs=ev.filter(e=>e[2]==='b').length;
   const t={f:['전방경사일 확률이 높아요',`셀프 테스트 ${T.length}개 중 ${fs}개에서 전방경사 신호가 나왔어요.`],b:['후방경사일 확률이 높아요',`셀프 테스트 ${T.length}개 중 ${bs}개에서 후방경사 신호가 나왔어요.`],n:['뚜렷한 경향이 없어요',`전방경사 신호 ${fs}개, 후방경사 신호 ${bs}개로 비슷하게 나왔어요.`]}[type];
-  save('quick',{type,pF,at:Date.now()});
+  save('quick',{type,pF,ans:ans.slice(),at:Date.now()});
+  const col=type==='f'?'var(--org)':type==='b'?'var(--main)':'var(--ink)';
+  const next=FLAGS.leadForm&&!load('lead')?'info':'video';
   return ['간단 결과',`
   <p class="eyebrow" style="color:var(--mute)">셀프 테스트 결과</p>
-  <h2>${t[0]}</h2>
-  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+  <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:24px 20px;background:${type==='f'?'var(--orgsoft)':type==='b'?'var(--soft)':'var(--card)'}">
+    <div class="big" style="color:${col}">${t[0]}</div>
     <div style="display:flex;justify-content:space-between;align-items:flex-end">
       <div><span style="font-size:13px;color:var(--main);font-weight:700">후방경사</span><div style="font-size:34px;font-weight:900;line-height:1.1;color:var(--main)">${pB}%</div></div>
       <div style="text-align:right"><span style="font-size:13px;color:var(--org);font-weight:700">전방경사</span><div style="font-size:34px;font-weight:900;line-height:1.1;color:var(--org)">${pF}%</div></div>
     </div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;gap:3px"><i style="width:${pB}%;background:var(--main)"></i><i style="width:${pF}%;background:var(--org)"></i></div>
     <p class="mute">${t[1]}</p>
-    <p style="font-size:12px;color:var(--mute)">셀프 테스트 신호를 비율로 나타낸 값이에요.</p>
   </div>
-  <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>테스트별 근거</b>${ev.map(e=>`<div style="display:flex;gap:10px;font-size:14px;align-items:flex-start"><span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${e[2]==='f'?'var(--orgsoft)':e[2]==='b'?'var(--soft)':'var(--line)'};color:${e[2]==='f'?'var(--org)':e[2]==='b'?'var(--main)':'var(--mute)'}">${e[0]}</span><span>${e[1]}</span></div>`).join('')}</div>
-  ${FLAGS.videoCheck?`<div class="card" style="background:var(--ink);color:var(--bg)"><b>셀프 테스트로 본 추정이에요</b><p style="font-size:14px;margin-top:4px;opacity:.85">옆모습 사진이나 영상으로 실제 허리 곡선을 보면 전방경사인지 후방경사인지 더 정확히 알 수 있어요.</p></div>`:''}
+  ${FLAGS.videoCheck?`<div class="card" style="background:var(--ink);color:var(--bg);display:flex;flex-direction:column;gap:8px">
+    <b style="font-size:17px">하지만 셀프 테스트는 추정이에요</b>
+    <p style="font-size:14px;opacity:.85">더 정확히 알려면 옆모습 사진이나 영상으로 실제 허리 곡선을 봐야 해요. 30초면 끝나요.</p>
+    <b style="font-size:20px;line-height:1.4;margin-top:4px">옆모습 사진·영상으로<br>분석해 보시겠어요?</b>
+  </div>`:''}
+  <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>테스트별 근거</b>${ev.map(e=>`<div style="display:flex;gap:10px;font-size:14px;align-items:flex-start"><span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${e[2]==='f'?'var(--orgsoft)':e[2]==='b'?'var(--soft)':'var(--line)'};color:${e[2]==='f'?'var(--org)':e[2]==='b'?'var(--main)':'var(--mute)'}">${e[0]}</span><span>${e[1]}</span></div>`).join('')}<p style="font-size:12px;color:var(--mute)">퍼센트는 셀프 테스트 신호를 비율로 나타낸 값이에요.</p></div>
   ${DISCLAIM}`,
-  `${FLAGS.videoCheck?`<button class="btn" type="button" data-go="video">옆모습으로 정확하게 확인하기</button>`:''}${FLAGS.beltExercise?`<button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`:''}${FLAGS.videoCheck||FLAGS.beltExercise?'':`<button class="btn ghost" type="button" data-go="home">처음으로</button>`}`,true];
+  `${FLAGS.videoCheck?`<button class="btn" type="button" data-go="${next}">네, 사진·영상으로 분석할게요</button>`:''}${FLAGS.beltExercise?`<button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`:''}${FLAGS.videoCheck||FLAGS.beltExercise?'':`<button class="btn ghost" type="button" data-go="home">처음으로</button>`}`,true];
 },
+
+/* ---------- 분석 전 정보 입력: 이름·휴대폰·동의 ---------- */
+info:()=>{
+  const s=load('lead')||{},L={name:draft.fName??s.name,phone:draft.fPhone??s.phone,agreeReq:draft.req??s.agreeReq,agreeMkt:draft.mkt??s.agreeMkt};
+  return ['분석 전 정보 입력',`
+  <p class="eyebrow">분석까지 거의 다 왔어요</p>
+  <h2>분석 결과를 받을<br>정보를 알려주세요</h2>
+  <p class="mute">이름은 결과 화면에 표시돼요. 맞춤 루틴과 출시 소식은 동의한 분께만 문자로 알려드려요.</p>
+  <div class="card" style="display:flex;flex-direction:column;gap:14px">
+    <label class="fld"><span>이름</span><input id="fName" type="text" autocomplete="name" maxlength="20" placeholder="이름" value="${esc(L.name||'')}"></label>
+    <label class="fld"><span>휴대폰 번호</span><input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-0000-0000" value="${esc(L.phone||'')}"></label>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;padding:8px 18px">
+    <label class="ck all"><input type="checkbox" id="cAll"${L.agreeReq&&L.agreeMkt?' checked':''}><b>전체 동의</b></label>
+    <hr>
+    <label class="ck"><input type="checkbox" id="cReq"${L.agreeReq?' checked':''}><span>[필수] 만 14세 이상이며, 개인정보 수집·이용에 동의해요</span></label>
+    <details class="terms"><summary>내용 보기</summary>수집 항목: 이름, 휴대폰 번호, 셀프 테스트 응답·결과, 옆모습 분석 결과(수치)<br>목적: 골반 타입 체크 결과 제공, 문의 응대<br>보유 기간: 수집일로부터 1년 또는 동의 철회 시까지<br>동의하지 않을 수 있지만, 이 경우 사진·영상 분석을 이용할 수 없어요.</details>
+    <label class="ck"><input type="checkbox" id="cMkt"${L.agreeMkt?' checked':''}><span>[선택] 맞춤 루틴·출시 혜택 문자 수신에 동의해요</span></label>
+    <details class="terms"><summary>내용 보기</summary>목적: 타입별 맞춤 루틴, 제품 출시·혜택 안내<br>항목: 이름, 휴대폰 번호<br>보유 기간: 동의 철회 시까지<br>동의하지 않아도 분석은 그대로 이용할 수 있어요.</details>
+  </div>
+  <p class="small">사진·영상은 서버로 보내지 않고 폰 안에서만 분석해요.<br><a href="#privacy" style="color:var(--mute)">개인정보처리방침 보기</a></p>`,
+  `<p class="small" id="fErr" role="alert" style="color:var(--org);font-weight:700"></p><button class="btn" type="button" id="fGo">동의하고 분석하러 가기</button>`,true];
+},
+
+privacy:()=>['개인정보처리방침',`
+  <h2>개인정보처리방침</h2>
+  <p class="mute" style="font-size:13px">시행일 ${TERMS_VER}</p>
+  <div class="card" style="display:flex;flex-direction:column;gap:14px;font-size:14px;line-height:1.65">
+    <div><b>1. 수집 항목</b><br>[필수] 이름, 휴대폰 번호, 셀프 테스트 응답·결과, 옆모습 분석 결과(수치)<br>[자동] 광고 유입 경로(UTM)</div>
+    <div><b>2. 수집·이용 목적</b><br>골반 타입 체크 결과 제공, 문의 응대<br>(선택 동의 시) 타입별 맞춤 루틴, 제품 출시·혜택 문자 안내</div>
+    <div><b>3. 보유·이용 기간</b><br>수집일로부터 1년. 선택 동의 항목은 동의 철회 시까지. 기간이 끝나거나 철회하면 지체 없이 파기해요.</div>
+    <div><b>4. 사진·영상</b><br>촬영하거나 고른 사진·영상은 서버로 보내거나 저장하지 않고, 이용자 기기 안에서만 분석해요.</div>
+    <div><b>5. 제3자 제공</b><br>이용자의 개인정보를 제3자에게 제공하지 않아요.</div>
+    <div><b>6. 처리 위탁</b><br>데이터 보관: Google Firebase</div>
+    <div><b>7. 이용자의 권리</b><br>언제든 개인정보 열람·정정·삭제·처리 정지와 동의 철회를 요청할 수 있어요.</div>
+    <div><b>8. 개인정보 보호책임자</b><br>${PRIVACY_CONTACT}</div>
+  </div>`,
+  `<button class="btn ghost" type="button" data-back="1">돌아가기</button>`,true],
 
 /* ---------- 옆모습 허리 체크: 안내 → 촬영(또는 앨범) → 분석 → 결과 ---------- */
 video:()=>['내 허리 상태 체크',`
@@ -235,7 +312,8 @@ vresult:()=>{
   const v=vRes||load('video'),q=load('quick');
   const pF=q&&q.pF!=null?Math.round(v.pA*0.7+q.pF*0.3):v.pA,pB=100-pF;
   const type=pF>=60?'f':pF<=40?'b':'n',vt=v.pA>=60?'f':v.pA<=40?'b':'n';
-  const head={f:'전방경사일 확률이<br>높아요',b:'후방경사일 확률이<br>높아요',n:'뚜렷한 기울기 경향이<br>없어요'}[type];
+  const L=load('lead'),nm=L?.name?`${esc(L.name)}님은<br>`:'';
+  const head=nm+{f:'전방경사일 확률이 높아요',b:'후방경사일 확률이 높아요',n:'뚜렷한 기울기 경향이 없어요'}[type];
   const col=type==='f'?'var(--org)':type==='b'?'var(--main)':'var(--ink)';
   const depth={f:['f','허리가 안쪽으로 깊게 들어가고 엉덩이가 뒤로 나와 보여요 → 전방경사 신호'],b:['b','허리 곡선이 평평하고 엉덩이 라인이 납작해 보여요 → 후방경사 신호'],n:['n','허리 곡선 깊이가 보통 범위예요']}[vt];
   const qName={f:'전방경사',b:'후방경사',n:'뚜렷한 경향 없음'};
@@ -361,6 +439,8 @@ const render=s=>{
   if(!FLAGS.beltExercise&&['ready','measure','result'].includes(s))s='home';
   if(!FLAGS.videoCheck&&['video','cam','vresult'].includes(s))s='home';
   if(s==='vresult'&&!(vRes||load('video')))s='video';
+  if(FLAGS.leadForm&&['video','cam'].includes(s)&&!load('lead'))s='info';
+  if(!FLAGS.leadForm&&s==='info')s='video';
   if(screen==='measure'&&s!=='measure')endSensor();
   if(screen==='cam'&&s!=='cam')stopCam();
   if(s!=='video')vErr='';
@@ -386,6 +466,20 @@ document.addEventListener('click',e=>{
   if(id==='shoot')shoot();
   if(id==='flip'){facing=facing==='user'?'environment':'user';startCam()}
   if(id==='pickBtn')$('pick')?.click();
+  if(id==='fGo')submitLead();
+  if(e.target.closest('[data-back]')){if(history.length>1)history.back();else go('home')}
+});
+/* 정보 입력: 휴대폰 자동 하이픈, 전체 동의 */
+document.addEventListener('input',e=>{
+  if(e.target.id==='fPhone')e.target.value=phoneFmt(e.target.value);
+  if(['fName','fPhone'].includes(e.target.id)){draft[e.target.id]=e.target.value;if($('fErr'))$('fErr').textContent=''}
+});
+document.addEventListener('change',e=>{
+  const all=$('cAll'),req=$('cReq'),mkt=$('cMkt');if(!all)return;
+  if(e.target===all){req.checked=mkt.checked=all.checked}
+  else if(e.target===req||e.target===mkt){all.checked=req.checked&&mkt.checked}
+  draft.req=req.checked;draft.mkt=mkt.checked;
+  if($('fErr'))$('fErr').textContent='';
 });
 document.addEventListener('change',async e=>{
   if(e.target.id!=='pick'||!e.target.files?.[0])return;
@@ -524,6 +618,7 @@ async function runAnalysis(frames){
   const pA=Math.round(Math.min(92,Math.max(8,100/(1+Math.exp(-(r.D-VCAL.mid)/VCAL.scale)))));
   vRes={D:r.D,pA,n:ok.length,at:Date.now(),img:drawOverlay(r)};
   save('video',{D:r.D,pA,n:ok.length,at:vRes.at});
+  {const L=load('lead'),q=load('quick');sendDoc('videoResults',null,{leadId:L?.id||null,D:Math.round(r.D*1000)/1000,videoPF:pA,quickPF:q?.pF??null,finalPF:q?.pF!=null?Math.round(pA*0.7+q.pF*0.3):pA,frames:ok.length,at:new Date().toISOString()})}
   if(s0==='cam')history.replaceState(null,'','#vresult');else history.pushState(null,'','#vresult');
   render('vresult');
   function fail(msg){vErr=msg;if(s0==='cam')history.replaceState(null,'','#video');render('video')}
