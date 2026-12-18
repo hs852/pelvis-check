@@ -126,9 +126,9 @@ p{margin:0}
 const FLAGS={
   beltExercise:false, // 벨트 운동(센서 측정·코칭) 화면
   videoCheck:true,    // 옆모습 사진·영상 허리 체크
-  kitWaitlist:false,  // 키트 관심 CTA + 출시 알림 신청 (다음 작업)
+  kitWaitlist:true,   // 정밀 결과 끝 키트 관심 CTA + 출시 알림 신청
   leadForm:true,      // 이름·휴대폰·동의 (사진·영상 분석 전에 받음)
-  pixel:false,        // 메타 픽셀 이벤트
+  pixel:true,         // 메타 픽셀 이벤트 (PIXEL_ID를 넣어야 실제로 켜짐)
   activation:false,membership:false,subscription:false,delivery:false,iap:false,partnerCode:false
 };
 const $=id=>document.getElementById(id);
@@ -186,14 +186,58 @@ function sendDoc(col,id,data){
   try{fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:val(data).mapValue.fields}),keepalive:true}).catch(()=>{})}catch(e){}
 }
 const phoneFmt=v=>{const d=v.replace(/\D/g,'').slice(0,11);return d.length<=3?d:d.length<=7?d.slice(0,3)+'-'+d.slice(3):d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7)};
+/* 뻔한 가짜 번호 거르기: 010 번호는 11자리이고 가운데가 2~9로 시작. 같은 숫자 반복, 12345678 같은 연속 숫자는 막음 */
+function phoneOk(d){
+  if(!/^01[016789]\d{7,8}$/.test(d))return false;
+  const rest=d.slice(3);
+  if(d.startsWith('010')&&(d.length!==11||!/^[2-9]/.test(rest)))return false;
+  if(/^(\d)\1+$/.test(rest))return false;
+  if(['12345678','23456789','87654321','98765432'].includes(rest))return false;
+  return true;
+}
+/* 메타 픽셀: 이벤트 관리자에서 만든 픽셀 ID(숫자)를 넣으면 켜진다. 비어 있으면 아무것도 안 보냄 */
+const PIXEL_ID='';
+if(FLAGS.pixel&&PIXEL_ID){
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init',PIXEL_ID);fbq('track','PageView');
+}
+/* 단계별 이벤트: CheckStart → CheckComplete → AnalyzeClick → Lead → VideoStart → VideoResult → KitInterest → CompleteRegistration */
+const STD_EV=['Lead','CompleteRegistration'];
+function track(e,p){
+  try{if(window.fbq)STD_EV.includes(e)?fbq('track',e,p||{}):fbq('trackCustom',e,p||{})}catch(x){}
+  if(DEBUG)console.log('[track]',e,p||'');
+}
+/* 키트 관심 카드 (정밀 결과 끝) */
+const TYPE_NAME={f:'전방경사',b:'후방경사',n:''};
+function finalType(){const v=vRes||load('video'),q=load('quick');if(!v)return q?.type||'n';const pF=q&&q.pF!=null?Math.round(v.pA*0.7+q.pF*0.3):v.pA;return pF>=60?'f':pF<=40?'b':'n'}
+const KIT_LIST=tn=>`<ul class="ben card" style="padding:18px">
+  <li><b>✓</b>${tn?tn+' 타입에 맞춘':'내 타입에 맞춘'} 30일 골반 운동 루틴</li>
+  <li><b>✓</b>폰을 넣으면 골반 각도를 보면서 운동하는 벨트</li>
+  <li><b>✓</b>7일마다 다시 재서 변화 확인</li></ul>`;
+const KIT_CARD=(type,done)=>{const tn=TYPE_NAME[type];return `<div class="card up" style="border-color:var(--org)">
+  <span style="align-self:flex-start;font-size:12px;font-weight:700;color:#fff;background:var(--org);padding:3px 10px;border-radius:999px">출시 예정</span>
+  <h2>${tn?tn+' 타입':'내 타입'} 맞춤<br>골반 운동 키트</h2>
+  <p class="mute">결과에 맞춘 루틴과, 골반 각도를 보면서 운동하는 벨트를 준비하고 있어요. ${done?'출시 알림을 신청하셨어요.':'출시되면 가장 먼저 알려드릴게요.'}</p>
+  ${KIT_LIST(tn).replace('ben card" style="padding:18px"','ben"')}
+</div>`};
+function submitKit(){
+  if(!$('kAgree').checked){$('kErr').textContent='[필수] 문자 수신에 동의해야 알림을 보내드릴 수 있어요.';return}
+  const L=load('lead');if(!L)return go('info');
+  const type=finalType(),now=new Date().toISOString();
+  save('lead',{...L,agreeMkt:true});save('kit',{type,at:now});
+  sendDoc('kitInterest',null,{leadId:L.id,name:L.name,phone:L.phone,type,agreeMkt:true,agreedAt:now,termsVer:TERMS_VER});
+  track('CompleteRegistration',{content_name:type});
+  history.replaceState(null,'','#kitdone');render('kitdone');
+}
 function submitLead(){
   const name=$('fName').value.trim(),digits=$('fPhone').value.replace(/\D/g,'');
-  const err=!name?'이름을 입력해 주세요.':!/^01[016789]\d{7,8}$/.test(digits)?'휴대폰 번호를 확인해 주세요.':!$('cReq').checked?'[필수] 개인정보 수집·이용에 동의해 주세요.':'';
+  const err=!name?'이름을 입력해 주세요.':!phoneOk(digits)?'실제로 쓰는 휴대폰 번호를 입력해 주세요.':!$('cReq').checked?'[필수] 개인정보 수집·이용에 동의해 주세요.':'';
   if(err){$('fErr').textContent=err;return}
   const q=load('quick'),old=load('lead');
   const lead={id:old?.id||(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),name,phone:digits.length===10?digits.slice(0,3)+'-'+digits.slice(3,6)+'-'+digits.slice(6):phoneFmt(digits),agreeReq:true,agreeMkt:$('cMkt').checked,agreedAt:new Date().toISOString(),termsVer:TERMS_VER};
   save('lead',lead);
   sendDoc('leads',null,{...lead,quick:q?{type:q.type,pF:q.pF,ans:q.ans||null}:null,utm:load('utm')});
+  track('Lead',{content_name:q?.type||'none'});
   go('video');
 }
 /* 광고 유입 경로(UTM) 기억 */
@@ -260,7 +304,7 @@ quick:()=>{
   </div>`:''}
   <details class="card"><summary class="sum">내가 체크한 항목 ${ev.length}개</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">${ev.length?ev.map(e=>`<div style="display:flex;gap:10px;font-size:14px;align-items:flex-start"><span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${e[0]==='f'?'var(--orgsoft)':'var(--soft)'};color:${e[0]==='f'?'var(--org)':'var(--main)'}">${e[0]==='f'?'전방경사 신호':'후방경사 신호'}</span><span>${e[1]}</span></div>`).join(''):'<p class="mute" style="font-size:14px">체크한 항목이 없어요.</p>'}<p style="font-size:12px;color:var(--mute)">퍼센트는 체크한 신호를 비율로 나타낸 값이에요.</p></div></details>
   ${DISCLAIM}`,
-  `${FLAGS.videoCheck?`<button class="btn" type="button" data-go="${next}">내 허리 곡선 무료로 확인하기 →</button>`:''}${FLAGS.beltExercise?`<button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`:''}${FLAGS.videoCheck||FLAGS.beltExercise?'':`<button class="btn ghost" type="button" data-go="home">처음으로</button>`}`,true];
+  `${FLAGS.videoCheck?`<button class="btn" type="button" data-go="${next}">전방경사? 후방경사? 바로 확인하기</button>`:''}${FLAGS.beltExercise?`<button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`:''}${FLAGS.videoCheck||FLAGS.beltExercise?'':`<button class="btn ghost" type="button" data-go="home">처음으로</button>`}`,true];
 },
 
 /* ---------- 분석 전 정보 입력: 이름·휴대폰·동의 ---------- */
@@ -296,6 +340,7 @@ privacy:()=>['개인정보처리방침',`
     <div><b>4. 사진·영상</b><br>촬영하거나 고른 사진·영상은 서버로 보내거나 저장하지 않고, 이용자 기기 안에서만 분석해요.</div>
     <div><b>5. 제3자 제공</b><br>이용자의 개인정보를 제3자에게 제공하지 않아요.</div>
     <div><b>6. 처리 위탁</b><br>데이터 보관: Google Firebase</div>
+    ${FLAGS.pixel?`<div><b>광고 성과 측정 (행태정보)</b><br>광고 효과를 재기 위해 메타(Meta) 픽셀을 사용해요. 방문·버튼 클릭 같은 이용 기록이 쿠키로 메타에 전달될 수 있고, 이름·휴대폰 번호는 보내지 않아요. 브라우저 설정에서 쿠키를 거부할 수 있어요.</div>`:''}
     <div><b>7. 이용자의 권리</b><br>언제든 개인정보 열람·정정·삭제·처리 정지와 동의 철회를 요청할 수 있어요.</div>
     <div><b>8. 개인정보 보호책임자</b><br>${PRIVACY_CONTACT}</div>
   </div>`,
@@ -333,6 +378,7 @@ vresult:()=>{
   const depth={f:['f','허리가 안쪽으로 깊게 들어가고 엉덩이가 뒤로 나와 보여요 → 전방경사 신호'],b:['b','허리 곡선이 평평하고 엉덩이 라인이 납작해 보여요 → 후방경사 신호'],n:['n','허리 곡선 깊이가 보통 범위예요']}[vt];
   const qName={f:'전방경사',b:'후방경사',n:'뚜렷한 경향 없음'};
   const tag=(k,txt)=>`<span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${k==='f'?'var(--orgsoft)':k==='b'?'var(--soft)':'var(--line)'};color:${k==='f'?'var(--org)':k==='b'?'var(--main)':'var(--mute)'}">${txt}</span>`;
+  const kitDone=!!load('kit');
   return ['내 허리 상태',`
   <p class="eyebrow" style="color:var(--mute)">내 허리 상태 체크 결과</p>
   <div class="card" style="display:flex;flex-direction:column;gap:14px;padding:24px 20px;background:${type==='f'?'var(--orgsoft)':type==='b'?'var(--soft)':'var(--card)'}">
@@ -350,9 +396,39 @@ vresult:()=>{
     ${q&&q.type!=='n'&&vt!=='n'&&q.type!==vt?`<p class="mute" style="font-size:14px">체크리스트와 다르게 나왔어요. 실제 허리 모양을 본 옆모습 결과를 우선했어요.</p>`:''}
     ${q?'':`<p class="mute" style="font-size:14px">30초 체크리스트도 하면 두 결과를 합쳐서 더 정확하게 알려드려요.</p>`}
   </div>
+  ${q?'':`<button class="btn ghost" type="button" data-go="quiz" data-reset="1">30초 체크리스트도 해 보기</button>`}
+  ${FLAGS.kitWaitlist?KIT_CARD(type,kitDone):''}
   ${DEBUG?`<p class="small">debug · 깊이비 D=${v.D.toFixed(3)} · 영상 전방 ${v.pA}% · 사용 프레임 ${v.n??'-'}</p>`:''}
   ${DISCLAIM}`,
-  `${q?'':`<button class="btn" type="button" data-go="quiz" data-reset="1">30초 체크리스트도 해 보기</button>`}<button class="btn ghost" type="button" data-go="video">다시 찍기</button>`,true];
+  `${FLAGS.kitWaitlist?`<button class="btn" type="button" data-go="${kitDone?'kitdone':'kit'}">${kitDone?'출시 알림 신청 완료 ✓':'내 타입 맞춤 키트 출시 알림 받기'}</button>`:''}<button class="btn ghost" type="button" data-go="video">다시 찍기</button>`,true];
+},
+
+/* ---------- 키트 관심: 출시 알림 신청 ---------- */
+kit:()=>{
+  const L=load('lead')||{},type=finalType(),tn=TYPE_NAME[type];
+  return ['출시 알림 신청',`
+  <p class="eyebrow" style="color:var(--org)">출시 예정</p>
+  <h2>${esc(L.name||'')}님 타입에 맞춘<br>골반 운동 키트</h2>
+  ${KIT_LIST(tn)}
+  <div class="card" style="display:flex;flex-direction:column;padding:8px 18px">
+    <label class="ck"><input type="checkbox" id="kAgree"${L.agreeMkt?' checked':''}><span>[필수] 키트 출시 소식·혜택 문자 수신에 동의해요</span></label>
+    <details class="terms"><summary>내용 보기</summary>목적: 키트 출시·혜택 안내<br>항목: 이름, 휴대폰 번호, 골반 타입 결과<br>보유 기간: 동의 철회 시까지<br>언제든 문자로 수신 거부할 수 있어요.</details>
+  </div>
+  <p class="small">알림 받을 번호 ${esc(L.phone||'')}<br><a href="#privacy" style="color:var(--mute)">개인정보처리방침 보기</a></p>`,
+  `<p class="small" id="kErr" role="alert" style="color:var(--org);font-weight:700"></p><button class="btn" type="button" id="kGo">출시 알림 신청하기</button>`,true];
+},
+
+kitdone:()=>{
+  const L=load('lead')||{},tn=TYPE_NAME[finalType()];
+  return ['신청 완료',`
+  <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:28px 20px;background:var(--soft);text-align:center;align-items:center">
+    <span class="box" style="width:52px;height:52px;border-radius:50%;background:var(--main);border-color:var(--main);font-size:26px">✓</span>
+    <div class="big" style="color:var(--main)">신청 완료!</div>
+    <p>${esc(L.name||'')}님, ${tn?tn+' 타입 맞춤 ':''}키트가 출시되면<br>가장 먼저 문자로 알려드릴게요.</p>
+  </div>
+  <p class="mute" style="text-align:center">알림 받을 번호 ${esc(L.phone||'')}</p>
+  ${DISCLAIM}`,
+  `<button class="btn ghost" type="button" data-go="vresult">내 결과 다시 보기</button>`,true];
 },
 
 ready:()=>['운동 준비',`
@@ -456,6 +532,8 @@ const render=s=>{
   if(s==='vresult'&&!(vRes||load('video')))s='video';
   if(FLAGS.leadForm&&['video','cam'].includes(s)&&!load('lead'))s='info';
   if(!FLAGS.leadForm&&s==='info')s='video';
+  if(['kit','kitdone'].includes(s)&&(!FLAGS.kitWaitlist||!load('lead')))s='home';
+  if(s==='kitdone'&&!load('kit'))s='kit';
   if(screen==='measure'&&s!=='measure')endSensor();
   if(screen==='cam'&&s!=='cam')stopCam();
   if(s!=='video')vErr='';
@@ -473,7 +551,15 @@ backBtn.addEventListener('click',()=>{if(history.length>1)history.back();else go
 document.addEventListener('click',e=>{
   const c=e.target.closest('[data-c]');
   if(c){if(!ans)ans=[];const i=+c.dataset.c,k=ans.indexOf(i);if(k<0)ans.push(i);else ans.splice(k,1);buzz(10);c.setAttribute('aria-pressed',String(k<0));c.querySelector('.box').textContent=k<0?'✓':'';if($('qDone'))$('qDone').textContent=qLabel();return}
-  const g=e.target.closest('[data-go]');if(g){if(g.dataset.reset)ans=[];go(g.dataset.go);return}
+  const g=e.target.closest('[data-go]');
+  if(g){
+    const to=g.dataset.go;
+    if(g.dataset.reset){ans=[];if(to==='quiz')track('CheckStart',{from:screen})}
+    if(g.id==='qDone')track('CheckComplete',{checked:ans?ans.length:0});
+    if(screen==='quick'&&(to==='info'||to==='video'))track('AnalyzeClick');
+    if(screen==='vresult'&&to==='kit')track('KitInterest',{content_name:finalType()});
+    go(to);return;
+  }
   const id=e.target.closest('button')?.id;
   if(id==='start')startFlow();
   if(id==='finish')finish();
@@ -481,6 +567,7 @@ document.addEventListener('click',e=>{
   if(id==='flip'){facing=facing==='user'?'environment':'user';startCam()}
   if(id==='pickBtn')$('pick')?.click();
   if(id==='fGo')submitLead();
+  if(id==='kGo')submitKit();
   if(e.target.closest('[data-back]')){if(history.length>1)history.back();else go('home')}
 });
 /* 정보 입력: 휴대폰 자동 하이픈, 전체 동의 */
@@ -615,6 +702,7 @@ function showBusy(t){
 }
 async function runAnalysis(frames){
   const s0=screen;vErr='';
+  track('VideoStart',{from:s0});
   showBusy('허리 곡선을 분석하고 있어요');
   let pl;
   try{pl=await loadPose()}catch(e){return fail('분석 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
@@ -633,6 +721,7 @@ async function runAnalysis(frames){
   vRes={D:r.D,pA,n:ok.length,at:Date.now(),img:drawOverlay(r)};
   save('video',{D:r.D,pA,n:ok.length,at:vRes.at});
   {const L=load('lead'),q=load('quick');sendDoc('videoResults',null,{leadId:L?.id||null,D:Math.round(r.D*1000)/1000,videoPF:pA,quickPF:q?.pF??null,finalPF:q?.pF!=null?Math.round(pA*0.7+q.pF*0.3):pA,frames:ok.length,at:new Date().toISOString()})}
+  track('VideoResult',{content_name:pA>=60?'f':pA<=40?'b':'n'});
   if(s0==='cam')history.replaceState(null,'','#vresult');else history.pushState(null,'','#vresult');
   render('vresult');
   function fail(msg){vErr=msg;if(s0==='cam')history.replaceState(null,'','#video');render('video')}
