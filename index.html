@@ -87,6 +87,26 @@ p{margin:0}
 .card hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
 .terms{font-size:13px;line-height:1.6;color:var(--mute);padding:0 0 8px 32px}
 .terms summary{cursor:pointer;min-height:28px}
+.up{display:flex;flex-direction:column;gap:12px;border:2px solid var(--main);padding:20px 18px}
+.steps{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.steps .st{display:flex;align-items:center;gap:6px;color:var(--mute)}
+.steps .st i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff}
+.steps .done{color:var(--main)}.steps .done i{background:var(--main)}
+.steps .now{color:var(--org)}.steps .now i{background:var(--org);animation:ring 1.6s ease-in-out infinite}
+.steps .bar{flex:1;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--main) 50%,var(--line) 50%)}
+.prev{position:relative;border-radius:14px;overflow:hidden;background:#0f1613;cursor:pointer}
+.prev svg{display:block;width:100%}
+.prev .lbl{position:absolute;left:10px;top:10px;font-size:11px;font-weight:700;color:#fff;background:rgba(255,255,255,.14);padding:3px 8px;border-radius:999px}
+.ben{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.ben li{display:flex;gap:8px;align-items:flex-start}
+.ben b{color:var(--main)}
+.sum{font-weight:700;cursor:pointer}
+.scan{animation:scan 2.8s linear infinite}
+.dotp{transform-box:fill-box;transform-origin:center;animation:dp 1.6s ease-in-out infinite}
+@keyframes scan{from{transform:translateY(-40px)}to{transform:translateY(210px)}}
+@keyframes dp{50%{transform:scale(1.7);opacity:.6}}
+@keyframes ring{50%{box-shadow:0 0 0 6px rgba(240,138,75,.25)}}
+@media (prefers-reduced-motion:reduce){.scan,.dotp,.steps .now i{animation:none}}
 .big{font-size:clamp(30px,9vw,40px);line-height:1.25;font-weight:900;letter-spacing:-.02em}
 .spin{width:48px;height:48px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--main);animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -136,19 +156,33 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const DISCLAIM=`<p class="small">운동 참고용 체크이며 의료적 진단이 아니에요.<br>정확한 진단은 병원에서 의사와 상담하세요.</p>`;
 /* 촬영 가이드: 오른쪽을 보고 선 옆모습 점선 + 골반 측정 구간 */
 const GUIDE=`<rect x="58" y="176" width="184" height="84" rx="10" fill="rgba(240,138,75,.14)" stroke="#f08a4b" stroke-width="2" stroke-dasharray="6 5"/><text x="68" y="196" font-size="15" font-weight="700" fill="#f08a4b">골반 측정 구간</text><g fill="none" stroke="rgba(255,255,255,.85)" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"><circle cx="156" cy="54" r="24"/><path d="M142 82 C120 104,118 150,128 188 C134 208,114 226,118 254 L126 384"/><path d="M170 82 C184 112,182 150,176 182 C172 204,186 226,178 254 L172 384"/></g>`;
+/* 간단 결과의 '옆모습 분석' 미리보기 (예시 그림: 실제 결과 화면과 같은 선·색) */
+const PREVIEW=`<svg viewBox="0 0 300 200" aria-hidden="true"><defs><linearGradient id="scanG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fa883" stop-opacity="0"/><stop offset=".5" stop-color="#2fa883" stop-opacity=".35"/><stop offset="1" stop-color="#2fa883" stop-opacity="0"/></linearGradient></defs>
+<circle cx="168" cy="22" r="15" fill="#36463f"/>
+<path d="M160 36 C148 48,140 62,141 78 C142 94,156 104,157 118 C158 130,136 138,135 154 C134 168,146 180,148 200 L190 200 C190 186,196 172,198 160 C204 146,212 130,206 112 C202 96,204 76,194 58 C188 46,178 40,176 36 Z" fill="#36463f"/>
+<path d="M158 40 C147 50,140 63,141 78 C142 94,156 104,157 118 C158 130,136 138,135 154 C134 168,146 180,148 198" fill="none" stroke="#2fa883" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="141" y1="78" x2="135" y2="154" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/>
+<line x1="138" y1="118" x2="157" y2="118" stroke="#f08a4b" stroke-width="3"/>
+<circle class="dotp" cx="157" cy="118" r="5" fill="#f08a4b"/>
+<path d="M88 118 H130" stroke="#f08a4b" stroke-width="1.5"/><text x="84" y="114" text-anchor="end" font-size="13" font-weight="700" fill="#f08a4b">허리 곡선</text><text x="84" y="130" text-anchor="end" font-size="13" font-weight="700" fill="#f08a4b">깊이</text>
+<text x="128" y="70" text-anchor="end" font-size="12" fill="#2fa883">등 라인</text>
+<rect x="222" y="74" width="68" height="62" rx="12" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.18)"/>
+<text x="256" y="96" text-anchor="middle" font-size="12" fill="#cfd8d3">내 허리는?</text>
+<text x="256" y="124" text-anchor="middle" font-size="24" font-weight="900" fill="#f08a4b">??%</text>
+<rect class="scan" x="0" y="0" width="300" height="36" fill="url(#scanG)"/></svg>`;
 /* 허리 곡선 깊이비(D) → 전방경사 확률. 실제 사진 몇 장으로 mid 값을 보정할 것 (?debug 로 D 확인) */
 const VCAL={mid:0.11,scale:0.025},DEBUG=/debug/.test(location.search);
 let vErr='',vRes=null,draft={};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* 리드 저장: Firebase 프로젝트를 만들면 projectId·apiKey를 채운다 (웹 API 키는 공개돼도 되는 값, 보안은 Firestore 규칙으로).
-   비어 있으면 이 폰에만 저장되고 서버로는 보내지 않는다 */
-const FIRESTORE={projectId:'',apiKey:''};
+/* 리드 저장: Firestore(서울)에 REST로 '새로 쓰기'만 한다. API 키 없이 보내고, 막는 건 Firestore 보안 규칙이 한다
+   (leads·videoResults 만들기만 허용, 읽기·수정·삭제는 막음). projectId를 비우면 이 폰에만 저장된다 */
+const FIRESTORE={projectId:'test-ed2fd'};
 const TERMS_VER='2026-12-18';
 const PRIVACY_CONTACT='담당 부서·연락처는 광고 시작 전에 기재해요.';
 function sendDoc(col,id,data){
   if(!FIRESTORE.projectId)return;
   const val=v=>v==null?{nullValue:null}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):Array.isArray(v)?{arrayValue:{values:v.map(val)}}:typeof v==='object'?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,val(x)]))}}:{stringValue:String(v)};
-  const url=`https://firestore.googleapis.com/v1/projects/${FIRESTORE.projectId}/databases/(default)/documents/${col}?${id?'documentId='+encodeURIComponent(id)+'&':''}key=${FIRESTORE.apiKey}`;
+  const url=`https://firestore.googleapis.com/v1/projects/${FIRESTORE.projectId}/databases/(default)/documents/${col}${id?'?documentId='+encodeURIComponent(id):''}`;
   try{fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:val(data).mapValue.fields}),keepalive:true}).catch(()=>{})}catch(e){}
 }
 const phoneFmt=v=>{const d=v.replace(/\D/g,'').slice(0,11);return d.length<=3?d:d.length<=7?d.slice(0,3)+'-'+d.slice(3):d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7)};
@@ -157,7 +191,7 @@ function submitLead(){
   const err=!name?'이름을 입력해 주세요.':!/^01[016789]\d{7,8}$/.test(digits)?'휴대폰 번호를 확인해 주세요.':!$('cReq').checked?'[필수] 개인정보 수집·이용에 동의해 주세요.':'';
   if(err){$('fErr').textContent=err;return}
   const q=load('quick'),old=load('lead');
-  const lead={id:old?.id||(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),name,phone:phoneFmt(digits),agreeReq:true,agreeMkt:$('cMkt').checked,agreedAt:new Date().toISOString(),termsVer:TERMS_VER};
+  const lead={id:old?.id||(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),name,phone:digits.length===10?digits.slice(0,3)+'-'+digits.slice(3,6)+'-'+digits.slice(6):phoneFmt(digits),agreeReq:true,agreeMkt:$('cMkt').checked,agreedAt:new Date().toISOString(),termsVer:TERMS_VER};
   save('lead',lead);
   sendDoc('leads',null,{...lead,quick:q?{type:q.type,pF:q.pF,ans:q.ans||null}:null,utm:load('utm')});
   go('video');
@@ -200,8 +234,10 @@ quick:()=>{
   save('quick',{v:2,type,pF,ans:ans.slice(),at:Date.now()});
   const col=type==='f'?'var(--org)':type==='b'?'var(--main)':'var(--ink)';
   const next=FLAGS.leadForm&&!load('lead')?'info':'video';
+  const tn={f:'전방경사',b:'후방경사'}[type];
+  const up=tn?[`정말 ${tn}일까요?`,'체크리스트는 느낌으로 고른 추정이에요. 옆모습 사진 한 장이면 실제 허리 곡선을 그려서 확인해 드려요.']:['그럼 나는 어느 쪽일까요?','체크리스트로는 애매하게 나왔어요. 옆모습 사진 한 장이면 실제 허리 곡선으로 가려 드려요.'];
   return ['간단 결과',`
-  <p class="eyebrow" style="color:var(--mute)">30초 체크 결과</p>
+  <p class="eyebrow" style="color:var(--mute)">1차 결과 · 체크리스트 기준</p>
   <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:24px 20px;background:${type==='f'?'var(--orgsoft)':type==='b'?'var(--soft)':'var(--card)'}">
     <div class="big" style="color:${col}">${t[0]}</div>
     <div style="display:flex;justify-content:space-between;align-items:flex-end">
@@ -211,14 +247,20 @@ quick:()=>{
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;gap:3px"><i style="width:${pB}%;background:var(--main)"></i><i style="width:${pF}%;background:var(--org)"></i></div>
     <p class="mute">${t[1]}</p>
   </div>
-  ${FLAGS.videoCheck?`<div class="card" style="background:var(--ink);color:var(--bg);display:flex;flex-direction:column;gap:8px">
-    <b style="font-size:17px">하지만 체크리스트는 추정이에요</b>
-    <p style="font-size:14px;opacity:.85">더 정확히 알려면 옆모습 사진이나 영상으로 실제 허리 곡선을 봐야 해요. 30초면 끝나요.</p>
-    <b style="font-size:20px;line-height:1.4;margin-top:4px">옆모습 사진·영상으로<br>분석해 보시겠어요?</b>
+  ${FLAGS.videoCheck?`<div class="card up">
+    <div class="steps"><span class="st done"><i>✓</i>체크리스트</span><span class="bar"></span><span class="st now"><i>2</i>옆모습 분석</span></div>
+    <h2>${up[0]}</h2>
+    <p class="mute">${up[1]}</p>
+    <div class="prev" data-go="${next}" role="button" aria-label="옆모습 분석 시작">${PREVIEW}<span class="lbl">예시</span></div>
+    <ul class="ben">
+      <li><b>✓</b>내 사진 위에 허리 곡선을 그려서 보여줘요</li>
+      <li><b>✓</b>체크리스트와 합친 최종 전방·후방 확률</li>
+      <li><b>✓</b>무료 · 30초 · 사진은 폰 안에서만 분석해요</li>
+    </ul>
   </div>`:''}
-  <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>내가 체크한 항목</b>${ev.length?ev.map(e=>`<div style="display:flex;gap:10px;font-size:14px;align-items:flex-start"><span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${e[0]==='f'?'var(--orgsoft)':'var(--soft)'};color:${e[0]==='f'?'var(--org)':'var(--main)'}">${e[0]==='f'?'전방경사 신호':'후방경사 신호'}</span><span>${e[1]}</span></div>`).join(''):'<p class="mute" style="font-size:14px">체크한 항목이 없어요.</p>'}<p style="font-size:12px;color:var(--mute)">퍼센트는 체크한 신호를 비율로 나타낸 값이에요.</p></div>
+  <details class="card"><summary class="sum">내가 체크한 항목 ${ev.length}개</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">${ev.length?ev.map(e=>`<div style="display:flex;gap:10px;font-size:14px;align-items:flex-start"><span style="flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:${e[0]==='f'?'var(--orgsoft)':'var(--soft)'};color:${e[0]==='f'?'var(--org)':'var(--main)'}">${e[0]==='f'?'전방경사 신호':'후방경사 신호'}</span><span>${e[1]}</span></div>`).join(''):'<p class="mute" style="font-size:14px">체크한 항목이 없어요.</p>'}<p style="font-size:12px;color:var(--mute)">퍼센트는 체크한 신호를 비율로 나타낸 값이에요.</p></div></details>
   ${DISCLAIM}`,
-  `${FLAGS.videoCheck?`<button class="btn" type="button" data-go="${next}">네, 사진·영상으로 분석할게요</button>`:''}${FLAGS.beltExercise?`<button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`:''}${FLAGS.videoCheck||FLAGS.beltExercise?'':`<button class="btn ghost" type="button" data-go="home">처음으로</button>`}`,true];
+  `${FLAGS.videoCheck?`<button class="btn" type="button" data-go="${next}">내 허리 곡선 무료로 확인하기 →</button>`:''}${FLAGS.beltExercise?`<button class="btn ghost" type="button" data-go="ready">이 결과로 운동 시작하기</button>`:''}${FLAGS.videoCheck||FLAGS.beltExercise?'':`<button class="btn ghost" type="button" data-go="home">처음으로</button>`}`,true];
 },
 
 /* ---------- 분석 전 정보 입력: 이름·휴대폰·동의 ---------- */
